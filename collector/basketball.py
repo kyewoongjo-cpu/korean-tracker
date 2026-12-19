@@ -1,0 +1,142 @@
+"""농구: nba_api(비공식 stats.nba.com 래퍼). NBA(00) + G리그(20).
+주의: 이 파일은 nba_api 를 실제로 호출해 검증하지 못한 상태로 작성됨. 함수/인자 이름은 첫 실행에서 확인·수정 필요.
+또 stats.nba.com 은 GitHub 같은 클라우드 IP 를 막는 경우가 있음(그때는 collector/basketball.py 의 FALLBACK 참고).
+"""
+from .common import CACHE, DATA, OVERRIDES, is_korean, ko_name, load, log, now, save
+
+LEAGUES = {"00": ("nba", "NBA"), "20": ("gl", "G리그")}
+LOOKUPS_PER_RUN = 250  # 국적 조회는 선수 1명당 1회 호출 → 한 번에 너무 많이 하지 않게 나눠서
+
+
+def _fetch_career(pid, lid):
+    """PlayerCareerStats 에서 정규/쇼케이스 시즌별 기록 추출."""
+    from nba_api.stats.endpoints import playercareerstats  # noqa: PLC0415
+
+    out = []
+    try:
+        car = playercareerstats.PlayerCareerStats(
+            player_id=pid, league_id_nullable=lid, timeout=60
+        ).get_normalized_dict()
+        for key, label in (("SeasonTotalsShowcaseSeason", "쇼케이스"), ("SeasonTotalsRegularSeason", "정규")):
+            for r in car.get(key) or []:
+                gp = r.get("GP") or 0
+                out.append({
+                    "season": f"{r.get('SEASON_ID') or ''}" + (f" ({label})" if label == "쇼케이스" else ""),
+                    "team": r.get("TEAM_ABBREVIATION"),
+                    "games": gp,
+                    "minutes": round(r["MIN"] / gp, 1) if gp and r.get("MIN") is not None else None,
+                    "pts": round(r["PTS"] / gp, 1) if gp and r.get("PTS") is not None else None,
+                    "reb": round(r["REB"] / gp, 1) if gp and r.get("REB") is not None else None,
+                    "ast": round(r["AST"] / gp, 1) if gp and r.get("AST") is not None else None,
+                })
+    except Exception as e:  # noqa: BLE001
+        log("커리어 실패", pid, e)
+    return sorted(out, key=lambda x: x["season"], reverse=True)
+
+
+def run(cfg):
+    from nba_api.stats.endpoints import (  # noqa: PLC0415
+        commonplayerinfo,
+        leaguedashplayerstats,
+        leaguestandingsv3,
+        playergamelogs,
+    )
+    import time
+
+    season = cfg["season"]["basketball"]
+    countries = load(CACHE / "nba_countries.json", {}) or {}
+    summaries = []
+    any_ok = False
+    include = set(str(x) for x in OVERRIDES.get("include_ids", {}).get("basketball", []))
+    for lid, (gkey, gname) in LEAGUES.items():
+        stype = "Regular Season"
+        rows = None
+        for cand_type in (("Regular Season", "Showcase") if lid == "20" else ("Regular Season",)):
+            try:
+                all_rows = leaguedashplayerstats.LeagueDashPlayerStats(
+                    season=season, league_id_nullable=lid, season_type_all_star=cand_type,
+                    per_mode_detailed="PerGame", timeout=60
+                ).get_normalized_dict()["LeagueDashPlayerStats"]
+                if all_rows:
+                    stype = cand_type
+                    rows = all_rows
+                    any_ok = True
+                    break
+            except Exception as e:  # noqa: BLE001
+                log("농구 선수 목록 실패", gname, cand_type, e)
+        if rows is None:
+            continue
+        # country_nullable='South Korea' 로 한국 선수만 1회 호출로 선별
+        kor_ids = set()
+        try:
+            kr_rows = leaguedashplayerstats.LeagueDashPlayerStats(
+                season=season, league_id_nullable=lid, season_type_all_star=stype,
+                country_nullable="South Korea", per_mode_detailed="PerGame", timeout=60
+            ).get_normalized_dict()["LeagueDashPlayerStats"]
+            kor_ids = {str(x["PLAYER_ID"]) for x in kr_rows}
+        except Exception as e:  # noqa: BLE001
+            log("농구 한국 필터 실패", gname, e)
+        target_ids = kor_ids | include
+        for r in rows:
+            pid = str(r["PLAYER_ID"])
+            if pid not in target_ids:
+                continue
+            if pid not in countries:
+                try:
+                    info = commonplayerinfo.CommonPlayerInfo(
+                        player_id=pid, league_id_nullable=lid, timeout=60
+                    ).get_normalized_dict()["CommonPlayerInfo"][0]
+                    countries[pid] = {"country": info.get("COUNTRY"), "pos": info.get("POSITION"),
+                                      "height": info.get("HEIGHT"), "number": info.get("JERSEY"),
+                                      "teamFull": f"{info.get('TEAM_CITY', '')} {info.get('TEAM_NAME', '')}".strip()}
+                    time.sleep(0.5)
+                except Exception as e:  # noqa: BLE001
+                    log("선수 정보 실패", pid, e)
+                    countries[pid] = {"country": "South Korea" if pid in kor_ids else None}
+            c = countries[pid]
+            if not is_korean(c.get("country")) and pid not in include:
+                continue
+            en = r["PLAYER_NAME"]
+            sid = f"k{pid}"
+            tname = c.get("teamFull") or r.get("TEAM_ABBREVIATION")
+            summary = {"id": sid, "sport": "basketball", "group": gkey, "country": "USA", "leagueKey": gkey,
+                       "leagueName": f"{gname} (쇼케이스)" if stype == "Showcase" else gname,
+                       "team": tname, "teamId": r.get("TEAM_ID"),
+                       "pos": c.get("pos"), "number": c.get("number"), "height": c.get("height"), "age": r.get("AGE"),
+                       "photo": f"https://cdn.nba.com/headshots/nba/latest/1040x760/{pid}.png" if gkey == "nba" else None,
+                       "name": ko_name(en, pid=sid) or en, "nameEn": en, "nameKnown": bool(ko_name(en, pid=sid)),
+                       "seen": now()}
+            stat = {k: r.get(k) for k in ("GP", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG_PCT", "FG3_PCT", "FT_PCT")}
+            matches = []
+            try:
+                gl = playergamelogs.PlayerGameLogs(
+                    player_id_nullable=pid, season_nullable=season, league_id_nullable=lid,
+                    season_type_nullable=stype, timeout=60
+                ).get_normalized_dict()["PlayerGameLogs"]
+                gl.sort(key=lambda x: x.get("GAME_DATE") or "", reverse=True)
+                for g in gl[:10]:
+                    matches.append({"date": g.get("GAME_DATE"), "competition": summary["leagueName"], "matchup": g.get("MATCHUP"),
+                                    "win": g.get("WL") == "W", "stats": {k: g.get(k) for k in
+                                    ("MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FGM", "FGA", "FG3M", "FG3A", "PLUS_MINUS")}})
+            except Exception as e:  # noqa: BLE001
+                log("경기 기록 실패", en, e)
+            career = _fetch_career(pid, lid)
+            old = load(DATA / "players" / f"{sid}.json", {}) or {}
+            save(DATA / "players" / f"{sid}.json", {"info": summary, "season": stat, "career": career or old.get("career", []),
+                                                    "matches": matches, "news": old.get("news"), "videos": old.get("videos")})
+            summaries.append(summary)
+            log("농구 한국 선수:", en, summary["leagueName"])
+        try:  # 순위 (V3: NBA·G리그 모두 지원)
+            st = leaguestandingsv3.LeagueStandingsV3(
+                season=season, league_id=lid, season_type=stype, timeout=60
+            ).get_normalized_dict()["Standings"]
+            save(DATA / "standings" / f"{gkey}.json", {"league": {"key": gkey, "name": gname, "seasonType": stype}, "updated": now(), "rows": [
+                {"rank": s.get("PlayoffRank"), "teamId": s["TeamID"], "team": f"{s.get('TeamCity', '')} {s.get('TeamName', '')}".strip(),
+                 "played": (s.get("WINS") or 0) + (s.get("LOSSES") or 0), "win": s.get("WINS"), "lose": s.get("LOSSES"),
+                 "pct": s.get("WinPCT"), "gb": s.get("ConferenceGamesBack"),
+                 "group": "G리그 전체" if (gkey == "gl" and stype == "Showcase") else s.get("Conference")} for s in st]})
+        except Exception as e:  # noqa: BLE001
+            log("농구 순위 실패", gname, e)
+    save(CACHE / "nba_countries.json", countries)
+    if any_ok:
+        save(DATA / "_summary_basketball.json", summaries)

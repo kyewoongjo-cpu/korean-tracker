@@ -1,0 +1,351 @@
+{
+ "season": {
+  "soccer": 2026,
+  "baseball": 2026,
+  "basketball": "2026-27"
+ },
+ "soccer_daily_budget": 90,
+ "rescan_hours": 72,
+ "match_refresh_hours": 6,
+ "standings_refresh_hours": 12,
+ "news_refresh_hours": 6,
+ "video_refresh_hours": 12,
+ "soccer_leagues": [
+  {
+   "key": "epl",
+   "id": 39,
+   "name": "Premier League",
+   "country": "England",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "ch",
+   "id": 40,
+   "name": "Championship",
+   "country": "England",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "l1",
+   "id": 41,
+   "name": "League One",
+   "country": "England",
+   "tier": 3,
+   "region": "eu"
+  },
+  {
+   "key": "la",
+   "id": 140,
+   "name": "La Liga",
+   "country": "Spain",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "la2",
+   "id": 141,
+   "name": "Segunda División",
+   "country": "Spain",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "bun",
+   "id": 78,
+   "name": "Bundesliga",
+   "country": "Germany",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "bun2",
+   "id": 79,
+   "name": "2. Bundesliga",
+   "country": "Germany",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "bun3",
+   "id": 80,
+   "name": "3. Liga",
+   "country": "Germany",
+   "tier": 3,
+   "region": "eu"
+  },
+  {
+   "key": "sa",
+   "id": 135,
+   "name": "Serie A",
+   "country": "Italy",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "sb",
+   "id": 136,
+   "name": "Serie B",
+   "country": "Italy",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "l1fr",
+   "id": 61,
+   "name": "Ligue 1",
+   "country": "France",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "l2fr",
+   "id": 62,
+   "name": "Ligue 2",
+   "country": "France",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "natfr",
+   "id": 63,
+   "name": "National 1",
+   "country": "France",
+   "tier": 3,
+   "region": "eu"
+  },
+  {
+   "key": "por",
+   "id": 94,
+   "name": "Primeira Liga",
+   "country": "Portugal",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "por2",
+   "id": 95,
+   "name": "Liga Portugal 2",
+   "country": "Portugal",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "bel",
+   "id": 144,
+   "name": "Jupiler Pro League",
+   "country": "Belgium",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "bel2",
+   "id": 145,
+   "name": "Challenger Pro League",
+   "country": "Belgium",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "ned",
+   "id": 88,
+   "name": "Eredivisie",
+   "country": "Netherlands",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "ned2",
+   "id": 89,
+   "name": "Eerste Divisie",
+   "country": "Netherlands",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "sco",
+   "id": 179,
+   "name": "Premiership",
+   "country": "Scotland",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "sco2",
+   "id": 180,
+   "name": "Championship",
+   "country": "Scotland",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "sco3",
+   "id": 183,
+   "name": "League One",
+   "country": "Scotland",
+   "tier": 3,
+   "region": "eu"
+  },
+  {
+   "key": "tur",
+   "id": 203,
+   "name": "Süper Lig",
+   "country": "Turkey",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "tur2",
+   "id": 204,
+   "name": "1. Lig",
+   "country": "Turkey",
+   "tier": 2,
+   "region": "eu"
+  },
+  {
+   "key": "aut",
+   "id": 218,
+   "name": "Bundesliga",
+   "country": "Austria",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "sui",
+   "id": 207,
+   "name": "Super League",
+   "country": "Switzerland",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "den",
+   "id": 119,
+   "name": "Superliga",
+   "country": "Denmark",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "nor",
+   "id": 103,
+   "name": "Eliteserien",
+   "country": "Norway",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "swe",
+   "id": 113,
+   "name": "Allsvenskan",
+   "country": "Sweden",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "gre",
+   "id": 197,
+   "name": "Super League 1",
+   "country": "Greece",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "cze",
+   "id": 345,
+   "name": "Czech Liga",
+   "country": "Czech Republic",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "cro",
+   "id": 210,
+   "name": "HNL",
+   "country": "Croatia",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "pol",
+   "id": 106,
+   "name": "Ekstraklasa",
+   "country": "Poland",
+   "tier": 1,
+   "region": "eu"
+  },
+  {
+   "key": "mls",
+   "id": 253,
+   "name": "Major League Soccer",
+   "country": "USA",
+   "tier": 1,
+   "region": "us"
+  },
+  {
+   "key": "usl",
+   "id": 255,
+   "name": "USL Championship",
+   "country": "USA",
+   "tier": 2,
+   "region": "us"
+  },
+  {
+   "key": "usl1",
+   "id": 489,
+   "name": "USL League One",
+   "country": "USA",
+   "tier": 3,
+   "region": "us"
+  }
+ ],
+ "news_lang": {
+  "default": [
+   "en-US",
+   "US",
+   "US:en"
+  ],
+  "Spain": [
+   "es",
+   "ES",
+   "ES:es"
+  ],
+  "Germany": [
+   "de",
+   "DE",
+   "DE:de"
+  ],
+  "France": [
+   "fr",
+   "FR",
+   "FR:fr"
+  ],
+  "Italy": [
+   "it",
+   "IT",
+   "IT:it"
+  ],
+  "Portugal": [
+   "pt-PT",
+   "PT",
+   "PT:pt-150"
+  ],
+  "Turkey": [
+   "tr",
+   "TR",
+   "TR:tr"
+  ],
+  "Netherlands": [
+   "nl",
+   "NL",
+   "NL:nl"
+  ],
+  "Belgium": [
+   "nl",
+   "BE",
+   "BE:nl"
+  ]
+ },
+ "live_links": {}
+}

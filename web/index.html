@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f1416">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="해외파">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>해외파 코리안</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--tx:#111827;--sub:#6b7280;--ac:#e11d2e;--bd:#e5e7eb;--hd:#1f1416}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1115;--card:#1a1d24;--tx:#f3f4f6;--sub:#9ca3af;--bd:#2a2e37;--hd:#2a1a1d}}
+*{box-sizing:border-box}
+body{margin:0 auto;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR","Malgun Gothic",sans-serif;max-width:560px;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+button{font-family:inherit;cursor:pointer}
+.hd{background:var(--hd);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0;position:sticky;top:0;z-index:10}
+.bk{background:none;border:0;color:#fff;font-size:15px;padding:4px 0 10px;opacity:.9}
+.hd h1{margin:0;font-size:21px;line-height:1.25}.hd p{margin:3px 0 12px;font-size:13px;opacity:.8}
+.hd-row{display:flex;align-items:center;gap:12px;padding-bottom:10px}
+.avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;background:#374151;flex-shrink:0;border:1px solid rgba(255,255,255,.25)}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tb{flex:1;background:none;border:0;border-bottom:3px solid transparent;color:#fff;opacity:.65;padding:10px 10px;font-size:14px;white-space:nowrap}
+.tb.on{opacity:1;border-color:#fff;font-weight:600}
+.pad{padding:12px 16px}
+.note{font-size:12px;color:var(--sub);margin:0 0 10px;line-height:1.45}
+.warn{background:rgba(234,88,12,.1);border:1px solid rgba(234,88,12,.3);color:var(--tx);border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.45;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:10px;width:100%;color:var(--tx);text-align:left;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-decoration:none}
+.card small{display:block;color:var(--sub);font-size:12px;margin-top:3px;line-height:1.35}
+.card-l{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.card-l>span{min-width:0}
+.thumb-av{width:38px;height:38px;border-radius:50%;object-fit:cover;background:var(--bd);flex-shrink:0}
+.big{font-size:19px;font-weight:700;padding:24px 18px}
+.lg{font-size:13px;color:var(--sub);font-weight:600;margin:16px 0 6px;display:flex;justify-content:space-between;align-items:center}
+.lg-btn{background:none;border:1px solid var(--bd);border-radius:8px;padding:4px 9px;font-size:12px;color:var(--tx);font-weight:500}
+.rt{min-width:42px;text-align:center;color:#fff;font-weight:700;border-radius:6px;padding:4px 6px;font-size:13px;flex-shrink:0}
+.g{background:#16a34a}.y{background:#ca9a04}.o{background:#ea580c}.n{background:#9ca3af}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;font-weight:600;background:var(--bd);color:var(--tx);margin-left:4px}
+.tag.w{background:rgba(22,163,74,.16);color:#16a34a}.tag.l{background:rgba(225,29,46,.14);color:#e11d2e}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.cell{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 6px;text-align:center}
+.cell span{display:block;font-size:11px;color:var(--sub);margin-bottom:2px}.cell b{font-size:15px;word-break:break-word}
+.tbl-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--bd);background:var(--card);margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 6px;text-align:center;border-bottom:1px solid var(--bd);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th{font-size:11px;color:var(--sub);font-weight:600;background:var(--card)}
+td.tl,th.tl{text-align:left;white-space:normal;min-width:96px}
+tr.me td{background:rgba(225,29,46,.08);font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-bottom:1px solid var(--bd);font-size:14px;gap:12px}
+.row:last-child{border:0}.row span:first-child{color:var(--sub);flex-shrink:0}.row b{text-align:right;word-break:break-word}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.chips{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.chip{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:20px;padding:7px 14px;font-size:13px}
+.chip.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.live{display:block;text-decoration:none;background:linear-gradient(135deg,#7f1d1d,#b91c1c);color:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
+.live b{display:block;margin-bottom:4px;font-size:14px}.live span{font-size:12px;opacity:.9;display:block}
+.live .live-btn{display:inline-block;margin-top:8px;background:#fff;color:#b91c1c;font-weight:700;border-radius:8px;padding:8px 14px;font-size:13px;text-decoration:none}
+.vid-box{background:var(--card);border:1px solid var(--bd);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.vid-frame{position:relative;width:100%;padding-top:56.25%;background:#000}
+.vid-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vid-meta{padding:10px 12px;font-size:13px;line-height:1.4}.vid-meta small{display:block;color:var(--sub);font-size:11px;margin-top:3px}
+.empty{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px 14px;text-align:center;color:var(--sub);font-size:13px;line-height:1.5;margin-bottom:10px}
+.loading{padding:36px 16px;text-align:center;color:var(--sub);font-size:14px}
+.foot{padding:10px 16px 6px;font-size:11px;color:var(--sub);text-align:center;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">데이터를 불러오는 중…</div></div>
+<script>
+'use strict';
+
+var IDX = null;
+var PCACHE = {};
+var SCACHE = {};
+var S = { sp: null, grp: null, country: null, stLg: null, pl: null, tab: 0, m: null, nw: 0 };
+
+var SPORT_NAME = { soccer: '⚽ 축구', baseball: '⚾ 야구', basketball: '🏀 농구' };
+var SPORT_GROUPS = {
+  soccer: [['eu', '유럽'], ['us', '미국']],
+  baseball: [['mlb', '메이저리그 (MLB)'], ['milb', '마이너리그 (MiLB)']],
+  basketball: [['nba', 'NBA'], ['gl', 'G리그']]
+};
+var COUNTRY_KO = {
+  England: '잉글랜드', Spain: '스페인', Germany: '독일', Italy: '이탈리아', France: '프랑스',
+  Portugal: '포르투갈', Belgium: '벨기에', Netherlands: '네덜란드', Scotland: '스코틀랜드',
+  Turkey: '튀르키예', Austria: '오스트리아', Switzerland: '스위스', Denmark: '덴마크',
+  Norway: '노르웨이', Sweden: '스웨덴', Greece: '그리스', 'Czech Republic': '체코',
+  'Czech-Republic': '체코', Croatia: '크로아티아', Poland: '폴란드', USA: '미국'
+};
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function safeUrl(u) {
+  if (!u || typeof u !== 'string') return null;
+  var t = u.trim();
+  return /^https?:\/\//i.test(t) ? t : null;
+}
+function val(x, suf) {
+  if (x === null || x === undefined || x === '') return '-';
+  return esc(String(x)) + (suf || '');
+}
+function pct(x) {
+  if (x === null || x === undefined || x === '') return '-';
+  var n = Number(x);
+  if (isNaN(n)) return '-';
+  return (n <= 1 ? (n * 100).toFixed(1) : n.toFixed(1)) + '%';
+}
+function fmtDate(iso) {
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso).slice(0, 10);
+  var y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+  return y + '.' + m + '.' + day;
+}
+function fmtDateTime(iso) {
+  if (!iso) return '-';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return esc(iso);
+  return d.toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+function badge(x) {
+  if (x === null || x === undefined || isNaN(Number(x))) return '';
+  var n = Number(x);
+  var c = n >= 7 ? 'g' : n >= 6.5 ? 'y' : 'o';
+  return '<span class="rt ' + c + '">' + n.toFixed(2).replace(/\.00$/, '.0') + '</span>';
+}
+function isPitcher(info) {
+  var p = String((info && (info.positionName || info.pos)) || '').toLowerCase();
+  return p.indexOf('pitch') >= 0 || p === 'p' || p === 'rp' || p === 'sp' || p === '투수';
+}
+function leagueLabel(key, fallback) {
+  if (IDX && IDX.leagues) {
+    var f = IDX.leagues.filter(function(l) { return l.key === key; })[0];
+    if (f) return f.name;
+  }
+  return fallback || key || '-';
+}
+function countryKo(c) { return COUNTRY_KO[c] || c || '-'; }
+function players() { return (IDX && IDX.players) || []; }
+function playerSum(id) { return players().filter(function(p) { return p.id === id; })[0] || null; }
+
+function loadJson(url) {
+  return fetch(url + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
+    .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+function ensurePlayer(id) {
+  if (PCACHE[id]) return Promise.resolve(PCACHE[id]);
+  return loadJson('./data/players/' + encodeURIComponent(id) + '.json')
+    .then(function(d) { PCACHE[id] = d; return d; })
+    .catch(function() { PCACHE[id] = { _err: true }; return PCACHE[id]; });
+}
+function ensureStandings(lgKey) {
+  if (!lgKey) return Promise.resolve(null);
+  if (SCACHE[lgKey]) return Promise.resolve(SCACHE[lgKey]);
+  return loadJson('./data/standings/' + encodeURIComponent(lgKey) + '.json')
+    .then(function(d) { SCACHE[lgKey] = d; return d; })
+    .catch(function() { SCACHE[lgKey] = { _err: true }; return SCACHE[lgKey]; });
+}
+
+function set(o) {
+  for (var k in o) S[k] = o[k];
+  if (S.pl && !PCACHE[S.pl]) {
+    render('<div class="hd"><button class="bk" onclick="back()">‹ 뒤로</button><h1>불러오는 중…</h1></div><div class="loading">선수 기록을 불러오는 중…</div>');
+    var p = playerSum(S.pl);
+    Promise.all([ensurePlayer(S.pl), ensureStandings(p && p.leagueKey)]).then(draw);
+    return;
+  }
+  if (S.stLg && !SCACHE[S.stLg]) {
+    render('<div class="hd"><button class="bk" onclick="back()">‹ 뒤로</button><h1>불러오는 중…</h1></div><div class="loading">순위표를 불러오는 중…</div>');
+    ensureStandings(S.stLg).then(draw);
+    return;
+  }
+  draw();
+}
+
+function back() {
+  if (S.m !== null) S.m = null;
+  else if (S.stLg) S.stLg = null;
+  else if (S.pl) { S.pl = null; S.tab = 0; }
+  else if (S.country) S.country = null;
+  else if (S.grp) S.grp = null;
+  else S.sp = null;
+  draw();
+}
+
+function head(title, sub, opts) {
+  opts = opts || {};
+  var h = '<div class="hd"><button class="bk" onclick="back()">‹ 뒤로</button>';
+  if (opts.photo && safeUrl(opts.photo)) {
+    h += '<div class="hd-row"><img class="avatar" src="' + esc(safeUrl(opts.photo)) + '" alt="" onerror="this.style.display=\'none\'"><div><h1>' + esc(title) + '</h1><p style="margin:2px 0 0">' + esc(sub || '') + '</p></div></div>';
+  } else {
+    h += '<h1>' + esc(title) + '</h1><p>' + esc(sub || '') + '</p>';
+  }
+  if (opts.tabs) {
+    h += '<div class="tabs">';
+    ['상세정보', '경기', '커리어', '시즌', '매체'].forEach(function(x, i) {
+      h += '<button class="tb ' + (S.tab === i ? 'on' : '') + '" onclick="set({tab:' + i + '})">' + x + '</button>';
+    });
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+
+function render(html) { document.getElementById('app').innerHTML = html; }
+
+function draw() {
+  window.scrollTo(0, 0);
+  if (!IDX) return;
+  var h;
+  if (S.m !== null) h = viewMatch();
+  else if (S.stLg) h = viewStandings();
+  else if (S.pl) h = viewPlayer();
+  else if (S.sp) h = viewSport();
+  else h = viewHome();
+  render(h);
+}
+
+function sportStatusBanner(sp) {
+  var st = (IDX && IDX.status && IDX.status[sp]) || null;
+  if (!st || st.ok) return '';
+  var msg = st.error ? String(st.error) : '일시적인 오류가 있었어요.';
+  if (msg.indexOf('2022 to 2024') >= 0) {
+    return '<div class="warn">⚠ API-Football 무료 플랜은 2022~2024 시즌만 조회할 수 있어 2026/27 실시간 축구 데이터는 아직 비어 있어요. (유료 전환 시 자동 수집됩니다)</div>';
+  }
+  return '<div class="warn">⚠ 최근 수집 실패: ' + esc(msg.slice(0, 120)) + (st.lastOk ? '<br>마지막 성공: ' + fmtDateTime(st.lastOk) : '') + '</div>';
+}
+
+function viewHome() {
+  var list = players();
+  var h = '<div class="pad"><h2 style="margin:18px 0 4px;font-size:24px">해외파 코리안</h2>';
+  h += '<p class="note">마지막 갱신: ' + fmtDateTime(IDX.updated) + '</p>';
+  ['soccer', 'baseball', 'basketball'].forEach(function(sp) {
+    var cnt = list.filter(function(p) { return p.sport === sp; }).length;
+    var st = (IDX.status && IDX.status[sp]) || {};
+    var sub = cnt + '명';
+    if (cnt === 0 && st.ok === false) sub = '수집 제한/오류';
+    h += '<button class="card big" onclick="set({sp:\'' + sp + '\',grp:null,country:null})"><span>' + SPORT_NAME[sp] + '</span><span style="font-size:15px;font-weight:500;color:var(--sub)">' + sub + ' ›</span></button>';
+  });
+  var failed = ['soccer', 'baseball', 'basketball'].filter(function(sp) {
+    return IDX.status && IDX.status[sp] && IDX.status[sp].ok === false;
+  });
+  if (failed.length) {
+    failed.forEach(function(sp) { h += sportStatusBanner(sp); });
+  }
+  h += '<p class="foot">데이터가 없는 항목은 "-"로 표시하며 가짜 수치를 만들지 않습니다.</p></div>';
+  return h;
+}
+
+function viewSport() {
+  var sp = S.sp;
+  var list = players().filter(function(p) { return p.sport === sp; });
+  if (!S.grp) {
+    var h = head(SPORT_NAME[sp], '지역 · 리그 선택') + '<div class="pad">';
+    h += sportStatusBanner(sp);
+    (SPORT_GROUPS[sp] || []).forEach(function(g) {
+      var cnt = list.filter(function(p) { return p.group === g[0]; }).length;
+      h += '<button class="card" onclick="set({grp:\'' + g[0] + '\',country:null})"><span><b>' + esc(g[1]) + '</b></span><span style="color:var(--sub)">' + cnt + '명 ›</span></button>';
+    });
+    if (sp === 'basketball') {
+      h += '<div class="lg">리그 순위표</div>';
+      [['nba', 'NBA 순위표'], ['gl', 'G리그 순위표']].forEach(function(x) {
+        h += '<button class="card" onclick="set({stLg:\'' + x[0] + '\'})"><span>' + x[1] + '</span><span>›</span></button>';
+      });
+    } else if (sp === 'baseball') {
+      h += '<div class="lg">리그 순위표</div>';
+      h += '<button class="card" onclick="set({stLg:\'mlb\'})"><span>MLB 순위표</span><span>›</span></button>';
+    }
+    return h + '</div>';
+  }
+
+  var grpList = list.filter(function(p) { return p.group === S.grp; });
+  var grpName = (SPORT_GROUPS[sp].filter(function(g) { return g[0] === S.grp; })[0] || [S.grp, S.grp])[1];
+
+  if (sp === 'soccer' && S.grp === 'eu' && !S.country) {
+    var h = head('유럽 축구', '나라별 한국 선수') + '<div class="pad">';
+    h += sportStatusBanner(sp);
+    var cMap = {};
+    grpList.forEach(function(p) { cMap[p.country] = (cMap[p.country] || 0) + 1; });
+    var countries = Object.keys(cMap).sort(function(a, b) { return cMap[b] - cMap[a]; });
+    if (!countries.length) {
+      h += '<div class="empty">현재 수집된 유럽 한국 선수가 없어요.</div>';
+      var euLgs = (IDX.leagues || []).filter(function(l) { return l.region === 'eu'; });
+      if (euLgs.length) {
+        h += '<div class="lg">등록된 유럽 리그 (순위표 확인)</div>';
+        euLgs.slice(0, 12).forEach(function(l) {
+          h += '<button class="card" onclick="set({stLg:\'' + esc(l.key) + '\'})"><span>' + esc(l.name) + '<small>' + esc(countryKo(l.country)) + ' · ' + l.tier + '부</small></span><span>›</span></button>';
+        });
+      }
+    } else {
+      countries.forEach(function(c) {
+        h += '<button class="card" onclick="set({country:\'' + esc(c) + '\'})"><span><b>' + esc(countryKo(c)) + '</b></span><span style="color:var(--sub)">' + cMap[c] + '명 ›</span></button>';
+      });
+    }
+    return h + '</div>';
+  }
+
+  var filtered = S.country ? grpList.filter(function(p) { return p.country === S.country; }) : grpList;
+  var title = S.country ? countryKo(S.country) : grpName;
+  var h = head(title, '한국 선수 ' + filtered.length + '명') + '<div class="pad">';
+  h += sportStatusBanner(sp);
+
+  if (!filtered.length) {
+    var emptyMsg = '현재 확인된 한국 선수가 없어요.';
+    if (sp === 'basketball' && S.grp === 'nba') {
+      emptyMsg = '현재 NBA 로스터에 확인된 한국 선수가 없어요.<br>이현중 선수는 G리그에서 뛰고 있어요.';
+    }
+    h += '<div class="empty">' + emptyMsg + '</div>';
+    if (S.grp === 'nba' || S.grp === 'gl' || S.grp === 'mlb') {
+      h += '<button class="card" onclick="set({stLg:\'' + esc(S.grp) + '\'})"><span>' + esc(grpName) + ' 전체 순위표 보기</span><span>›</span></button>';
+    }
+    return h + '</div>';
+  }
+
+  // Group by leagueKey
+  var byLg = {}, order = [];
+  filtered.forEach(function(p) {
+    var k = p.leagueKey || 'etc';
+    if (!byLg[k]) { byLg[k] = { name: p.leagueName || leagueLabel(k), items: [] }; order.push(k); }
+    byLg[k].items.push(p);
+  });
+  order.forEach(function(lk) {
+    var g = byLg[lk];
+    h += '<div class="lg"><span>' + esc(g.name) + '</span>';
+    if (lk !== 'etc') h += '<button class="lg-btn" onclick="set({stLg:\'' + esc(lk) + '\'})">순위표 ›</button>';
+    h += '</div>';
+    g.items.forEach(function(p) {
+      var rankTxt = p.teamRank && p.teamCount ? ' · ' + p.teamRank + '/' + p.teamCount + '위' : '';
+      var meta = [p.team, p.pos, p.number ? '#' + p.number : null].filter(Boolean).join(' · ') + rankTxt;
+      var av = safeUrl(p.photo) ? '<img class="thumb-av" src="' + esc(safeUrl(p.photo)) + '" alt="" onerror="this.style.display=\'none\'">' : '';
+      h += '<button class="card" onclick="set({pl:\'' + esc(p.id) + '\',tab:0,nw:0})"><div class="card-l">' + av + '<span><b>' + esc(p.name) + '</b><small>' + esc(meta) + '</small></span></div><span style="color:var(--sub)">›</span></button>';
+    });
+  });
+  return h + '</div>';
+}
+
+function standingsTableHtml(st, myTeamId, limitAround) {
+  if (!st || st._err || !st.rows || !st.rows.length) {
+    return '<div class="empty">순위표 데이터가 아직 없어요.</div>';
+  }
+  var rows = st.rows;
+  var hasDraw = rows.some(function(r) { return r.draw !== undefined && r.draw !== null; });
+  var hasPts = rows.some(function(r) { return r.points !== undefined && r.points !== null; });
+  var hasGb = rows.some(function(r) { return r.gb !== undefined && r.gb !== null && r.gb !== ''; });
+
+  var groups = {}, gOrder = [];
+  rows.forEach(function(r) {
+    var g = r.group || '전체';
+    if (!groups[g]) { groups[g] = []; gOrder.push(g); }
+    groups[g].push(r);
+  });
+
+  if (limitAround && myTeamId) {
+    var myRow = rows.filter(function(r) { return r.teamId === myTeamId; })[0];
+    if (myRow) {
+      var g = myRow.group || '전체';
+      gOrder = [g];
+      var list = groups[g].slice().sort(function(a, b) { return (a.rank || 999) - (b.rank || 999); });
+      var idx = list.findIndex(function(r) { return r.teamId === myTeamId; });
+      if (idx >= 0) {
+        groups[g] = list.slice(Math.max(0, idx - 2), Math.min(list.length, idx + 3));
+      }
+    }
+  }
+
+  var h = '';
+  gOrder.forEach(function(g) {
+    var list = groups[g].slice().sort(function(a, b) { return (a.rank || 999) - (b.rank || 999); });
+    if (gOrder.length > 1 || (g && g !== '전체' && !limitAround)) {
+      h += '<div class="lg">' + esc(g) + '</div>';
+    }
+    h += '<div class="tbl-wrap"><table><tr><th>순위</th><th class="tl">팀</th><th>경기</th><th>승</th>';
+    if (hasDraw) h += '<th>무</th>';
+    h += '<th>패</th><th>' + (hasPts ? '승점' : '승률') + '</th>';
+    if (hasGb && !hasPts) h += '<th>차이</th>';
+    h += '</tr>';
+    list.forEach(function(r) {
+      var me = myTeamId && r.teamId === myTeamId;
+      h += '<tr class="' + (me ? 'me' : '') + '"><td>' + val(r.rank) + '</td><td class="tl">' + esc(r.team) + '</td><td>' + val(r.played) + '</td><td>' + val(r.win) + '</td>';
+      if (hasDraw) h += '<td>' + val(r.draw) + '</td>';
+      h += '<td>' + val(r.lose) + '</td><td><b>' + (hasPts ? val(r.points) : (r.pct != null ? esc(String(r.pct)) : '-')) + '</b></td>';
+      if (hasGb && !hasPts) h += '<td>' + val(r.gb) + '</td>';
+      h += '</tr>';
+    });
+    h += '</table></div>';
+  });
+  return h;
+}
+
+function viewStandings() {
+  var st = SCACHE[S.stLg];
+  var title = (st && st.league && st.league.name) || leagueLabel(S.stLg);
+  var sub = st && st.updated ? '갱신: ' + fmtDateTime(st.updated) : '리그 전체 순위표';
+  var h = head(title, sub) + '<div class="pad">';
+  var p = S.pl ? playerSum(S.pl) : null;
+  h += standingsTableHtml(st, p && p.leagueKey === S.stLg ? p.teamId : null, false);
+  return h + '</div>';
+}
+
+function viewPlayer() {
+  var sum = playerSum(S.pl);
+  var d = PCACHE[S.pl];
+  if (!d || d._err) {
+    return head(sum ? sum.name : '선수 정보', '') + '<div class="pad"><div class="empty">선수 상세 데이터를 불러오지 못했어요.</div></div>';
+  }
+  var info = d.info || sum || {};
+  var sp = info.sport;
+  var sub = [info.team, info.leagueName].filter(Boolean).join(' · ');
+  if (info.seasonYear) sub += ' (' + info.seasonYear + ' 시즌)';
+  var h = head(info.name || info.nameEn, sub, { tabs: true, photo: info.photo }) + '<div class="pad">';
+  var t = S.tab;
+
+  if (t === 0) {
+    h += '<div class="box"><div class="row"><span>영문 이름</span><b>' + val(info.nameEn) + '</b></div>';
+    h += '<div class="row"><span>소속팀</span><b>' + val(info.team) + '</b></div>';
+    if (info.parent) h += '<div class="row"><span>소속 구단</span><b>' + val(info.parent) + '</b></div>';
+    h += '<div class="row"><span>리그</span><b>' + val(info.leagueName) + '</b></div></div>';
+
+    var cells = [
+      ['포지션', info.pos],
+      ['등번호', info.number],
+      ['나이', info.age ? Math.round(Number(info.age)) + '세' : null],
+      ['신장', info.height ? (typeof info.height === 'number' ? info.height + 'cm' : info.height) : null]
+    ];
+    if (sp === 'baseball') {
+      cells.push(['타석', info.bats], ['투구', info.throws]);
+    } else {
+      cells.push(['국가', countryKo(info.country)], ['종목', sp === 'soccer' ? '축구' : '농구']);
+    }
+    h += '<div class="grid">';
+    cells.forEach(function(c) { h += '<div class="cell"><span>' + c[0] + '</span><b>' + val(c[1]) + '</b></div>'; });
+    h += '</div>';
+
+    // Team Rank + Mini Standings
+    var st = SCACHE[info.leagueKey];
+    var rankStr = info.teamRank && info.teamCount ? info.teamRank + '위 / ' + info.teamCount + '팀' + (info.teamGroup ? ' (' + esc(info.teamGroup) + ')' : '') : '-';
+    h += '<div class="lg"><span>팀 순위</span>';
+    if (info.leagueKey) h += '<button class="lg-btn" onclick="set({stLg:\'' + esc(info.leagueKey) + '\'})">전체 순위표 ›</button>';
+    h += '</div>';
+    h += '<div class="box"><div class="row"><span>' + val(info.team) + '</span><b>' + rankStr + '</b></div></div>';
+    if (st && st.rows && st.rows.length) {
+      h += standingsTableHtml(st, info.teamId, true);
+    }
+  }
+
+  else if (t === 1) {
+    var ms = d.matches || [];
+    if (!ms.length) {
+      h += '<div class="empty">최근 경기 기록이 없어요.</div>';
+    } else {
+      ms.forEach(function(m, i) {
+        var titleTxt = m.matchup ? esc(m.matchup) : (esc(m.home || '-') + '<br>' + esc(m.away || '-'));
+        var right = '';
+        if (m.score && (m.score[0] !== null && m.score[0] !== undefined)) {
+          right = '<b>' + esc(m.score[0]) + '<br>' + esc(m.score[1]) + '</b>';
+        } else if (m.win === true) {
+          right = '<span class="tag w">승</span>';
+        } else if (m.win === false) {
+          right = '<span class="tag l">패</span>';
+        } else if (m.status && ['FT', 'AET', 'PEN'].indexOf(m.status) < 0) {
+          right = '<small>예정</small>';
+        }
+        var rt = sp === 'soccer' && m.stats ? badge(m.stats.rating) : '';
+        var clickable = Boolean(m.stats);
+        h += '<button class="card" ' + (clickable ? 'onclick="set({m:' + i + '})"' : 'style="cursor:default"') + '><span><small>' + fmtDate(m.date) + (m.competition ? ' · ' + esc(m.competition) : '') + '</small>' + titleTxt + '</span><span style="display:flex;align-items:center;gap:8px"><span style="text-align:right">' + right + '</span>' + rt + '</span></button>';
+      });
+    }
+  }
+
+  else if (t === 2) {
+    var car = d.career || [];
+    if (!car.length) {
+      h += '<div class="empty">커리어 시즌 기록이 없어요.</div>';
+    } else if (sp === 'soccer') {
+      h += '<div class="tbl-wrap"><table><tr><th>시즌</th><th class="tl">팀</th><th>평점</th><th>경기</th><th>골</th><th>도움</th><th>분</th></tr>';
+      car.forEach(function(c) {
+        h += '<tr><td>' + val(c.season) + '</td><td class="tl">' + val(c.team) + '</td><td>' + (c.rating != null ? badge(c.rating) : '-') + '</td><td>' + val(c.games) + '</td><td>' + val(c.goals) + '</td><td>' + val(c.assists) + '</td><td>' + val(c.minutes) + '</td></tr>';
+      });
+      h += '</table></div>';
+    } else if (sp === 'baseball') {
+      var pit = isPitcher(info);
+      h += '<div class="tbl-wrap"><table><tr><th>시즌</th><th class="tl">팀</th><th>레벨</th><th>경기</th>';
+      h += pit ? '<th>이닝</th><th>ERA</th><th>탈삼진</th><th>WHIP</th></tr>' : '<th>타율</th><th>홈런</th><th>타점</th><th>OPS</th></tr>';
+      car.forEach(function(c) {
+        h += '<tr><td>' + val(c.season) + '</td><td class="tl">' + val(c.team) + '</td><td>' + val(c.level) + '</td><td>' + val(c.gamesPlayed) + '</td>';
+        h += pit
+          ? '<td>' + val(c.inningsPitched) + '</td><td>' + val(c.era) + '</td><td>' + val(c.strikeOuts) + '</td><td>' + val(c.whip) + '</td></tr>'
+          : '<td>' + val(c.avg) + '</td><td>' + val(c.homeRuns) + '</td><td>' + val(c.rbi) + '</td><td>' + val(c.ops) + '</td></tr>';
+      });
+      h += '</table></div>';
+    } else {
+      h += '<div class="tbl-wrap"><table><tr><th>시즌</th><th>팀</th><th>경기</th><th>분</th><th>득점</th><th>리바</th><th>어시</th></tr>';
+      car.forEach(function(c) {
+        h += '<tr><td>' + val(c.season) + '</td><td>' + val(c.team) + '</td><td>' + val(c.games) + '</td><td>' + val(c.minutes) + '</td><td>' + val(c.pts) + '</td><td>' + val(c.reb) + '</td><td>' + val(c.ast) + '</td></tr>';
+      });
+      h += '</table></div>';
+    }
+  }
+
+  else if (t === 3) {
+    var se = d.season;
+    if (!se || (typeof se === 'object' && !Object.keys(se).length)) {
+      h += '<div class="empty">이번 시즌 기록이 아직 없어요.</div>';
+    } else if (sp === 'soccer') {
+      var tot = se.total || {};
+      if (tot.rating != null) {
+        h += '<div class="box"><div class="row"><b>시즌 평균 평점</b>' + badge(tot.rating) + '</div></div>';
+      }
+      var srows = [
+        ['출전 경기', tot.games], ['출전시간(분)', tot.minutes], ['득점', tot.goals], ['도움', tot.assists],
+        ['슈팅', tot.shots], ['유효슈팅', tot.shotsOn], ['패스', tot.passes], ['키패스', tot.keyPasses],
+        ['태클', tot.tackles], ['인터셉트', tot.interceptions], ['드리블 성공', tot.dribblesWon],
+        ['파울', tot.fouls], ['경고', tot.yellow], ['퇴장', tot.red]
+      ];
+      h += '<div class="lg">시즌 합계</div><div class="box">';
+      srows.forEach(function(x) { h += '<div class="row"><span>' + x[0] + '</span><b>' + val(x[1]) + '</b></div>'; });
+      h += '</div>';
+      if ((se.competitions || []).length) {
+        h += '<div class="lg">대회별</div><div class="tbl-wrap"><table><tr><th class="tl">대회</th><th>경기</th><th>골</th><th>도움</th><th>평점</th></tr>';
+        se.competitions.forEach(function(c) {
+          h += '<tr><td class="tl">' + val(c.competition) + '</td><td>' + val(c.games) + '</td><td>' + val(c.goals) + '</td><td>' + val(c.assists) + '</td><td>' + (c.rating != null ? badge(c.rating) : '-') + '</td></tr>';
+        });
+        h += '</table></div>';
+      }
+    } else if (sp === 'baseball') {
+      var pit = isPitcher(info);
+      var rows = pit
+        ? [['경기', se.gamesPlayed], ['이닝', se.inningsPitched], ['평균자책(ERA)', se.era], ['WHIP', se.whip],
+           ['승', se.wins], ['패', se.losses], ['세이브', se.saves], ['홀드', se.holds],
+           ['탈삼진', se.strikeOuts], ['볼넷', se.baseOnBalls], ['피안타', se.hits], ['자책점', se.earnedRuns]]
+        : [['경기', se.gamesPlayed], ['타율(AVG)', se.avg], ['출루율(OBP)', se.obp], ['장타율(SLG)', se.slg],
+           ['OPS', se.ops], ['타수', se.atBats], ['안타', se.hits], ['홈런', se.homeRuns],
+           ['타점', se.rbi], ['득점', se.runs], ['도루', se.stolenBases], ['볼넷', se.baseOnBalls], ['삼진', se.strikeOuts]];
+      h += '<div class="lg">' + (pit ? '시즌 투구 성적' : '시즌 타격 성적') + '</div><div class="box">';
+      rows.forEach(function(x) { h += '<div class="row"><span>' + x[0] + '</span><b>' + val(x[1]) + '</b></div>'; });
+      h += '</div>';
+    } else {
+      var rows = [
+        ['출전 경기', se.GP], ['출전시간(분)', se.MIN], ['득점', se.PTS], ['리바운드', se.REB], ['어시스트', se.AST],
+        ['스틸', se.STL], ['블록', se.BLK], ['턴오버', se.TOV],
+        ['야투 성공률(FG%)', pct(se.FG_PCT)], ['3점 성공률(3P%)', pct(se.FG3_PCT)], ['자유투 성공률(FT%)', pct(se.FT_PCT)]
+      ];
+      h += '<div class="lg">시즌 평균 기록</div><div class="box">';
+      rows.forEach(function(x) { h += '<div class="row"><span>' + x[0] + '</span><b>' + val(x[1]) + '</b></div>'; });
+      h += '</div>';
+    }
+  }
+
+  else if (t === 4) {
+    var liveUrl = IDX.liveLinks && safeUrl(IDX.liveLinks[info.leagueKey]);
+    if (liveUrl) {
+      h += '<div class="live"><b>● 중계 보기</b><span>' + esc(info.leagueName || '') + ' 공식 중계처로 이동합니다.</span><a class="live-btn" href="' + esc(liveUrl) + '" target="_blank" rel="noopener noreferrer">공식 중계처에서 보기 ›</a></div>';
+    }
+    var nw = d.news || {};
+    var krList = nw.kr || [], locList = nw.local || [];
+    h += '<div class="chips">';
+    h += '<button class="chip ' + (S.nw === 0 ? 'on' : '') + '" onclick="set({nw:0})">한국 뉴스 (' + krList.length + ')</button>';
+    h += '<button class="chip ' + (S.nw === 1 ? 'on' : '') + '" onclick="set({nw:1})">현지 뉴스 (' + locList.length + ')</button>';
+    h += '</div>';
+    var nlist = S.nw === 0 ? krList : locList;
+    if (!nlist.length) {
+      h += '<div class="empty">수집된 뉴스가 아직 없어요.</div>';
+    } else {
+      nlist.forEach(function(x) {
+        var titleTxt = (S.nw === 1 && x.titleKo) ? x.titleKo : x.title;
+        var u = safeUrl(x.url);
+        var meta = [x.source, fmtDate(x.date)].filter(Boolean).join(' · ');
+        if (u) {
+          h += '<a class="card" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><span>' + esc(titleTxt) + '<small>' + esc(meta) + '</small></span><span style="color:var(--sub)">↗</span></a>';
+        } else {
+          h += '<div class="card"><span>' + esc(titleTxt) + '<small>' + esc(meta) + '</small></span></div>';
+        }
+      });
+    }
+    var vids = d.videos || [];
+    h += '<div class="lg">유튜브 영상</div>';
+    if (!vids.length) {
+      h += '<div class="empty">수집된 영상이 아직 없어요.</div>';
+    } else {
+      vids.forEach(function(v) {
+        if (!v.videoId || !/^[A-Za-z0-9_-]{6,20}$/.test(v.videoId)) return;
+        h += '<div class="vid-box"><div class="vid-frame"><iframe loading="lazy" src="https://www.youtube.com/embed/' + esc(v.videoId) + '" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(v.title) + '"></iframe></div>';
+        h += '<div class="vid-meta"><b>' + esc(v.title) + '</b><small>' + esc([v.channel, fmtDate(v.date)].filter(Boolean).join(' · ')) + '</small></div></div>';
+      });
+    }
+  }
+
+  return h + '</div>';
+}
+
+function viewMatch() {
+  var d = PCACHE[S.pl];
+  if (!d) return '';
+  var info = d.info || {};
+  var m = (d.matches || [])[S.m];
+  if (!m) return head(info.name, '') + '<div class="pad"><div class="empty">경기 정보가 없어요.</div></div>';
+  var sp = info.sport;
+  var st = m.stats || {};
+  var sub = [fmtDate(m.date), m.competition].filter(Boolean).join(' · ');
+  var h = head(info.name || info.nameEn, sub) + '<div class="pad">';
+  var titleTxt = m.matchup ? esc(m.matchup) : (esc(m.home || '-') + '<br>' + esc(m.away || '-'));
+  var right = m.score ? '<b style="font-size:20px">' + val(m.score[0]) + '<br>' + val(m.score[1]) + '</b>' : (m.win === true ? '<span class="tag w">승</span>' : (m.win === false ? '<span class="tag l">패</span>' : ''));
+  h += '<div class="card"><span>' + titleTxt + '</span><span style="display:flex;align-items:center;gap:8px">' + right + (sp === 'soccer' ? badge(st.rating) : '') + '</span></div>';
+
+  var rows = [];
+  if (sp === 'soccer') {
+    rows = [
+      ['출전시간(분)', st.minutes], ['평점', st.rating], ['포지션', st.position],
+      ['득점', st.goals], ['도움', st.assists], ['슈팅', st.shots], ['유효슈팅', st.shotsOn],
+      ['패스', st.passes], ['키패스', st.keyPasses], ['패스 정확도', st.passAccuracy ? st.passAccuracy + '%' : null],
+      ['태클', st.tackles], ['인터셉트', st.interceptions], ['경합 승리', st.duelsWon],
+      ['드리블 성공', st.dribblesWon], ['파울', st.foulsCommitted], ['경고', st.yellow], ['퇴장', st.red]
+    ];
+  } else if (sp === 'baseball') {
+    rows = isPitcher(info)
+      ? [['이닝', st.inningsPitched], ['자책점', st.earnedRuns], ['피안타', st.hits], ['볼넷', st.baseOnBalls], ['탈삼진', st.strikeOuts], ['ERA', st.era], ['WHIP', st.whip]]
+      : [['타수', st.atBats], ['안타', st.hits], ['홈런', st.homeRuns], ['타점', st.rbi], ['득점', st.runs], ['도루', st.stolenBases], ['볼넷', st.baseOnBalls], ['삼진', st.strikeOuts], ['타율', st.avg]];
+  } else {
+    rows = [
+      ['출전시간(분)', st.MIN], ['득점', st.PTS], ['리바운드', st.REB], ['어시스트', st.AST],
+      ['스틸', st.STL], ['블록', st.BLK], ['턴오버', st.TOV],
+      ['야투(FGM/FGA)', (st.FGM != null && st.FGA != null) ? st.FGM + '/' + st.FGA : null],
+      ['3점(FG3M/FG3A)', (st.FG3M != null && st.FG3A != null) ? st.FG3M + '/' + st.FG3A : null],
+      ['득실마진(+/-)', st.PLUS_MINUS]
+    ];
+  }
+  h += '<div class="box">';
+  rows.forEach(function(x) { h += '<div class="row"><span>' + x[0] + '</span><b>' + val(x[1]) + '</b></div>'; });
+  return h + '</div></div>';
+}
+
+loadJson('./data/index.json')
+  .then(function(data) { IDX = data; draw(); })
+  .catch(function() {
+    render('<div class="pad"><h2 style="margin-top:24px">해외파 코리안</h2><div class="empty">아직 수집된 데이터(data/index.json)가 없어요.<br>수집 프로그램이 실행되면 자동으로 표시됩니다.</div></div>');
+  });
+</script>
+</body>
+</html>

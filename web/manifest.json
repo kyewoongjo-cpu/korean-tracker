@@ -1,0 +1,24 @@
+{
+  "name": "해외파 코리안 트래커",
+  "short_name": "해외파",
+  "description": "해외 리그(축구·야구·농구) 한국 선수 기록과 소식",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1f1416",
+  "theme_color": "#1f1416",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
