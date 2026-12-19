@@ -24,7 +24,7 @@ def api(path, params, budget, _retry=True):
     if not budget.use():
         raise BudgetExhausted()
     # 무료 요금제는 분당 10회 제한 → 기본 6.5초 간격. 유료(Pro)는 .env 에서 API_FOOTBALL_MIN_INTERVAL=0.3 처럼 줄여도 됨
-    time.sleep(float(os.environ.get("API_FOOTBALL_MIN_INTERVAL", "6.5")))
+    time.sleep(float(os.environ.get("API_FOOTBALL_MIN_INTERVAL") or "6.5"))
     j = http_json(f"{BASE}/{path}", params=params, headers={"x-apisports-key": key})
     err = j.get("errors")
     if err:  # 정상이면 [] 또는 {}

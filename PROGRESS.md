@@ -1,6 +1,6 @@
 # 진행 상황 (PROGRESS.md)
 
-마지막 업데이트: 2026-12-19
+마지막 업데이트: 2026-12-20
 
 - [x] **T1** 환경 점검: Python 3.12.9 설치 완료(`winget` 구버전이라 python.org 공식 설치 파일 사용), `requests`·`nba_api` 설치, `tests/test_offline.py` 통과
 - [x] **T2** 키 확인 (값 출력 없이 상태만 확인): `API_FOOTBALL_KEY` 채워짐, `YOUTUBE_API_KEY` 채워짐, 네이버/DeepL 비어있음(Google 뉴스 한국어판 + 현지 원문 제목 사용)
@@ -10,9 +10,10 @@
 - [x] **T6** 농구 수집 테스트 완료: `collector/basketball.py` 개선(`country_nullable='South Korea'` 1회 호출, G리그 `Showcase` 자동 전환, `LeagueStandingsV3`, `PlayerCareerStats` 추가, G리그 쇼케이스 통합 순위 그룹 `G리그 전체` 수정). **이현중**(Rip City Remix, 17/31위, 14경기 14.6점/7.1리바/2.3어시), NBA 30팀·G리그 31팀 순위표 수집 성공!
 - [x] **T7** 뉴스·영상·한글 이름 확인 완료: Google 뉴스 RSS `429` 차단 해결(`User-Agent` 헤더 + 1.5초 대기 + 한국/현지 분리 + 성공 시에만 `newsUpdated` 갱신), YouTube Data API 정상(영상 4개씩). `config/names_ko.json`에 확인된 한글 이름 11명 추가(`unknownKoreanNames`에는 `Jayden Kim` 1명만 남음). `web/data/index.json`(17명, 28파일 216KB) 생성.
 - [x] **T8** 프론트엔드 및 PWA 구현 완료: `web/index.html`에 `docs/frontend-prototype.html` 디자인/흐름 유지해 실제 JSON(`web/data/`) 연결, 가짜 데이터/히트맵/xG 제거, `node --check` 문법 통과, `web/manifest.json` + 아이콘 PNG 2종(`icon-192.png`, `icon-512.png`) 생성.
-- [ ] **T9** GitHub 저장소·Secrets·Actions·Cloudflare Pages 배포 (진행 중 — 사용자 화면 클릭 안내 중)
+- [ ] **T9** GitHub 저장소·Secrets·Actions·Cloudflare Pages 배포 (진행 중 — 저장소 업로드 완료, Secrets 등록 안내 차례)
 - [ ] **T10** 폰 설치 확인 및 최종 한 장 정리
 
 ## 참고
 - Python 경로: `%LOCALAPPDATA%\Programs\Python\Python312\python.exe` (현재 세션 기준 PATH 미반영 가능)
-- `git`: 아직 미설치 (T9 배포 전에 설치 필요)
+- `git`: `%LOCALAPPDATA%\Programs\MinGit\cmd\git.exe` (현재 세션 기준 PATH 미반영 가능)
+- GitHub 저장소: `https://github.com/kyewoongjo-cpu/korean-tracker` (초기 코드/데이터 업로드 완료)

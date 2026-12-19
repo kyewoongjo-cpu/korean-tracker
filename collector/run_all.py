@@ -33,7 +33,7 @@ def main():
     usage = load(CACHE / "usage.json", {}) or {}
     if usage.get("date") != today:
         usage = {"date": today, "soccer": 0}
-    daily = int(os.environ.get("API_FOOTBALL_DAILY_BUDGET", cfg["soccer_daily_budget"]))
+    daily = int(os.environ.get("API_FOOTBALL_DAILY_BUDGET") or cfg["soccer_daily_budget"])
     budget = Budget(max(0, daily - usage["soccer"]))
     status = {}
     steps = (("soccer", lambda: soccer.run(cfg, budget)), ("baseball", lambda: baseball.run(cfg)),
