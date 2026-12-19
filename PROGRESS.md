@@ -10,8 +10,8 @@
 - [x] **T6** 농구 수집 테스트 완료: `collector/basketball.py` 개선(`country_nullable='South Korea'` 1회 호출, G리그 `Showcase` 자동 전환, `LeagueStandingsV3`, `PlayerCareerStats` 추가, G리그 쇼케이스 통합 순위 그룹 `G리그 전체` 수정). **이현중**(Rip City Remix, 17/31위, 14경기 14.6점/7.1리바/2.3어시), NBA 30팀·G리그 31팀 순위표 수집 성공!
 - [x] **T7** 뉴스·영상·한글 이름 확인 완료: Google 뉴스 RSS `429` 차단 해결(`User-Agent` 헤더 + 1.5초 대기 + 한국/현지 분리 + 성공 시에만 `newsUpdated` 갱신), YouTube Data API 정상(영상 4개씩). `config/names_ko.json`에 확인된 한글 이름 11명 추가(`unknownKoreanNames`에는 `Jayden Kim` 1명만 남음). `web/data/index.json`(17명, 28파일 216KB) 생성.
 - [x] **T8** 프론트엔드 및 PWA 구현 완료: `web/index.html`에 `docs/frontend-prototype.html` 디자인/흐름 유지해 실제 JSON(`web/data/`) 연결, 가짜 데이터/히트맵/xG 제거, `node --check` 문법 통과, `web/manifest.json` + 아이콘 PNG 2종(`icon-192.png`, `icon-512.png`) 생성.
-- [ ] **T9** GitHub 저장소·Secrets·Actions·Cloudflare Pages 배포 (진행 중 — 저장소 업로드 완료, Secrets 등록 안내 차례)
-- [ ] **T10** 폰 설치 확인 및 최종 한 장 정리
+- [x] **T9** GitHub 저장소·Secrets·Actions·Cloudflare 배포 완료: Secrets 2개 등록, Actions 수동 실행 성공(`c23c2fd`), `https://korean-tracker.kyewoongjo.workers.dev` 자동 재배포 확인. 야구(16명+순위표 6개)·뉴스(한국/현지)·YouTube(4개) GitHub 서버 정상 갱신. 단, 농구(`stats.nba.com`)는 약 3분 후 미갱신(IP 차단/타임아웃 추정, 기존 이현중·순위표 유지), 축구는 무료 플랜 시즌 제한(0명, `ERRORS.md` 기록).
+- [x] **T10** 폰 설치 확인 및 최종 한 장 정리 완료: `https://korean-tracker.kyewoongjo.workers.dev` 모바일 정상 동작 확인. 추가 요청 반영해 축구 시즌을 무료 플랜 허용 범위인 `2024`(24/25 시즌)로 전환, 1부 리그 우선 스캔 + `page<=3` 제한 우회 + `standings/match/rescan` 주기 `720시간` 최적화 적용. 36개 리그 순위표 + 13개 팀 스캔 완료(황의조·김지수 발견, 뉴스/영상 자동 수집, 전체 19명). 나머지 팀은 GitHub Actions가 하루 90회씩 자동 이어서 스캔.
 
 ## 참고
 - Python 경로: `%LOCALAPPDATA%\Programs\Python\Python312\python.exe` (현재 세션 기준 PATH 미반영 가능)

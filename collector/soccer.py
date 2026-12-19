@@ -17,6 +17,13 @@ class BudgetExhausted(Exception):
     pass
 
 
+class PageLimitReached(Exception):
+    pass
+
+
+_PAGE_CAP = None
+
+
 def api(path, params, budget, _retry=True):
     key = os.environ.get("API_FOOTBALL_KEY")
     if not key:
@@ -33,6 +40,8 @@ def api(path, params, budget, _retry=True):
             log("분당 속도 제한 감지 → 62초 대기 후 재시도:", path, err)
             time.sleep(62)
             return api(path, params, budget, _retry=False)
+        if "page parameter" in es or "maximum value" in es:
+            raise PageLimitReached(str(err))
         if any(w in es for w in ("ratelimit", "requests", "limit")):
             log("API 호출 한도 중단:", path, err)
             raise BudgetExhausted()
@@ -70,13 +79,21 @@ def fetch_standings(lg, season, budget):
 
 
 def scan_team(team_id, season, budget):
+    global _PAGE_CAP
     out, page = [], 1
     while True:
-        j = api("players", {"team": team_id, "season": season, "page": page}, budget)
+        try:
+            j = api("players", {"team": team_id, "season": season, "page": page}, budget)
+        except PageLimitReached as e:
+            _PAGE_CAP = max(1, page - 1)
+            log(f"플랜 페이지 제한 감지(최대 {_PAGE_CAP}페이지까지 조회):", e)
+            break
         for e in j.get("response", []):
             if is_korean((e.get("player") or {}).get("nationality")):
                 out.append(e)
         total = i((j.get("paging") or {}).get("total")) or 1
+        if _PAGE_CAP:
+            total = min(total, _PAGE_CAP)
         if page >= total:
             break
         page += 1
@@ -220,7 +237,7 @@ def run(cfg, budget):
         for lg in cfg["soccer_leagues"]:
             sp = DATA / "standings" / f"{lg['key']}.json"
             old = load(sp)
-            if old and age_hours(old.get("updated")) < cfg.get("standings_refresh_hours", 12):
+            if old and old.get("rows") and age_hours(old.get("updated")) < cfg.get("standings_refresh_hours", 12):
                 rows = old["rows"]
             else:
                 try:
@@ -237,8 +254,8 @@ def run(cfg, budget):
         for pid, rec in known.items():
             refresh_player(pid, rec, season, budget, cfg)
             save(DATA / "_soccer_known.json", known)
-        # 2) 로스터 스캔: 오래된 팀부터
-        order = sorted(teams, key=lambda t: scan.get(str(t), ""))
+        # 2) 로스터 스캔: 오래된 팀부터, 같은 조건이면 1부 리그(tier=1)부터
+        order = sorted(teams, key=lambda t: (scan.get(str(t), ""), teams[t][0]["tier"]))
         for tid in order:
             if age_hours(scan.get(str(tid))) < cfg.get("rescan_hours", 72):
                 continue
@@ -247,6 +264,7 @@ def run(cfg, budget):
             ids = set()
             for e in found:
                 summary, seasonstats = make_record(e, lg, tname, tid)
+                summary["seasonYear"] = f"{str(season)[2:]}/{str(season + 1)[2:]}"
                 ids.add(summary["id"])
                 prev = known.get(summary["id"], {})
                 prev.update({"summary": summary, "season": seasonstats})

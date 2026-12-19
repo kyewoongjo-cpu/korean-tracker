@@ -1,13 +1,13 @@
 {
  "season": {
-  "soccer": 2026,
+  "soccer": 2024,
   "baseball": 2026,
   "basketball": "2026-27"
  },
  "soccer_daily_budget": 90,
- "rescan_hours": 72,
- "match_refresh_hours": 6,
- "standings_refresh_hours": 12,
+ "rescan_hours": 720,
+ "match_refresh_hours": 720,
+ "standings_refresh_hours": 720,
  "news_refresh_hours": 6,
  "video_refresh_hours": 12,
  "soccer_leagues": [
