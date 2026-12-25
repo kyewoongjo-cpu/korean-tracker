@@ -1,0 +1,33 @@
+// 새 기능(임대·예정경기·커리어 묶기·차트)이 화면에 실제로 나오는지 확인. 사용: node tests/assert_front.js <목업 데이터 폴더>
+const h = require('./harness')(process.argv[2]);
+const { ctx, out, sleep } = h; let fails = 0;
+const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fails++; };
+(async () => {
+  await sleep(100);
+  ctx.__go({ pl: 's2910', tab: 0 }); await sleep(30);
+  ok(/임대/.test(out.html), '임대 표시(헤더/상세)');
+  ctx.__upd({ tab: 1, ms: 'up' }); ok(/Arsenal/.test(out.html) && /D-/.test(out.html), '예정 경기 탭에 일정+D-day');
+  ctx.__upd({ ms: 'done' }); ok(/종료된 경기/.test(out.html), '종료된 경기 탭');
+  ctx.__upd({ tab: 2 }); ok(/<details/.test(out.html) && /국가대표 \(1\)/.test(out.html) && /Europa League/.test(out.html), '커리어: 시즌 묶음 + 대회명 + 국가대표 구분');
+  ctx.__upd({ ct: 'nat' }); ok(/South Korea/.test(out.html) && !/Europa/.test(out.html), '국가대표만 따로 보기');
+  ctx.__upd({ tab: 3, ct: 'club' }); ok(/<select/.test(out.html) && /League Cup/.test(out.html), '시즌: 시즌·대회 선택창');
+  ctx.__upd({ mt: 'heat' }); ok(/<svg/.test(out.html), '시즌: 히트맵 그림');
+  ctx.__upd({ sc: 'League Cup' }); ok(/시즌 기록 \(League Cup\)/.test(out.html), '대회 선택하면 해당 대회 수치');
+  ctx.__upd({ tab: 4, nw: 2 }); ok(/youtube.com\/embed\/abcdefghijk/.test(out.html), '공식 하이라이트만 영상 표시');
+  ctx.__go({ m: 1 }); ctx.__upd({ mt: 'shot' }); ok(/<svg/.test(out.html) && /골/.test(out.html), '경기: 슈팅 그림');
+  ctx.__upd({ mt: 'pass' }); ok(/<svg/.test(out.html) && /marker-end/.test(out.html), '경기: 패스 화살표');
+  ctx.__upd({ mt: 'def' }); ok(/태클/.test(out.html), '경기: 수비 범례');
+  ctx.__S().m = null;
+  ctx.__go({ pl: 'b808975', tab: 0 }); await sleep(30);
+  ok(/Optioned/.test(out.html) && /mlbstatic/.test(out.html), '야구: 사진 + 콜업/강등 기록');
+  ctx.__upd({ tab: 2 }); ok(/트리플A/.test(out.html) && /<details/.test(out.html), '야구: 시즌 안에서 레벨별로 나눔');
+  ctx.__upd({ tab: 3, mt: 'spray' }); ok(/<svg/.test(out.html) && /홈런/.test(out.html), '야구: 시즌 타구 분포');
+  ctx.__upd({ mt: 'zone' }); ok(/<svg/.test(out.html), '야구: 투구 존');
+  ctx.__go({ pl: 'k1631253', tab: 3 }); await sleep(30); ok(/<svg/.test(out.html), '농구: 샷차트');
+  ctx.__S().m = null; ctx.__go({ m: 0 }); ctx.__upd({ mt: 'shot' }); ok(/<svg/.test(out.html), '농구: 경기별 샷차트');
+  ctx.__go({ pl: 's2910', tab: 3 }); await sleep(30); ctx.__upd({ mt: 'heat' }); ok(/photo-slot/.test(out.html), '축구 시즌 그림에 사진칸');
+  ctx.__go({ m: 1 }); ctx.__upd({ mt: 'heat' }); ok(/photo-slot" data-key="s2910\|[^"]+\|heat"/.test(out.html), '축구 경기 그림에 사진칸');
+  ctx.__upd({ mt: 'stat' }); ok(!/photo-slot/.test(out.html), '기록 탭에는 사진칸 없음'); ctx.__S().m = null;
+  const before = ctx.__S().d; ctx.__go({ sp: 'soccer' }); ok(ctx.__S().d === before + 1, '화면 이동 시 뒤로가기 기록이 쌓임');
+  process.exit(fails ? 1 : 0);
+})();

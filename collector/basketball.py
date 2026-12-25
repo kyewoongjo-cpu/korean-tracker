@@ -2,6 +2,7 @@
 주의: 이 파일은 nba_api 를 실제로 호출해 검증하지 못한 상태로 작성됨. 함수/인자 이름은 첫 실행에서 확인·수정 필요.
 또 stats.nba.com 은 GitHub 같은 클라우드 IP 를 막는 경우가 있음(그때는 collector/basketball.py 의 FALLBACK 참고).
 """
+from .calendar_rules import window_open
 from .common import CACHE, DATA, OVERRIDES, is_korean, ko_name, load, log, now, save
 
 LEAGUES = {"00": ("nba", "NBA"), "20": ("gl", "G리그")}
@@ -77,6 +78,9 @@ def run(cfg):
         except Exception as e:  # noqa: BLE001
             log("농구 한국 필터 실패", gname, e)
         target_ids = kor_ids | include
+        known = {x["id"][1:] for x in (load(DATA / "_summary_basketball.json", []) or []) if x["id"].startswith("k")}
+        if known and not window_open("basketball"):
+            target_ids = known | include
         for r in rows:
             pid = str(r["PLAYER_ID"])
             if pid not in target_ids:
@@ -115,15 +119,34 @@ def run(cfg):
                 ).get_normalized_dict()["PlayerGameLogs"]
                 gl.sort(key=lambda x: x.get("GAME_DATE") or "", reverse=True)
                 for g in gl[:10]:
-                    matches.append({"date": g.get("GAME_DATE"), "competition": summary["leagueName"], "matchup": g.get("MATCHUP"),
+                    matches.append({"gameId": g.get("GAME_ID"), "status": "Final", "date": g.get("GAME_DATE"), "competition": summary["leagueName"], "matchup": g.get("MATCHUP"),
                                     "win": g.get("WL") == "W", "stats": {k: g.get(k) for k in
                                     ("MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FGM", "FGA", "FG3M", "FG3A", "PLUS_MINUS")}})
             except Exception as e:  # noqa: BLE001
                 log("경기 기록 실패", en, e)
             career = _fetch_career(pid, lid)
+            charts = {}
+            try:  # 슛 위치(샷차트). 함수 인자는 실행해서 확인 필요
+                from nba_api.stats.endpoints import shotchartdetail  # noqa: PLC0415
+                sc = shotchartdetail.ShotChartDetail(
+                    team_id=0, player_id=pid, season_nullable=season, season_type_all_star=stype,
+                    context_measure_simple="FGA", league_id=lid, timeout=60
+                ).get_normalized_dict()["Shot_Chart_Detail"]
+                by_game = {}
+                for x in sc:
+                    shot = {"x": x.get("LOC_X"), "y": x.get("LOC_Y"), "m": bool(x.get("SHOT_MADE_FLAG")),
+                            "t": 3 if str(x.get("SHOT_TYPE", "")).startswith("3") else 2, "g": x.get("GAME_ID")}
+                    by_game.setdefault(shot.pop("g"), []).append(shot)
+                charts = {"shots": [s for lst in by_game.values() for s in lst]}
+                for m in matches:
+                    if m.get("gameId") in by_game:
+                        m["charts"] = {"shots": by_game[m["gameId"]]}
+            except Exception as e:  # noqa: BLE001
+                log("샷차트 실패", en, e)
             old = load(DATA / "players" / f"{sid}.json", {}) or {}
             save(DATA / "players" / f"{sid}.json", {"info": summary, "season": stat, "career": career or old.get("career", []),
-                                                    "matches": matches, "news": old.get("news"), "videos": old.get("videos")})
+                                                    "matches": matches, "charts": charts or old.get("charts", {}), "news": old.get("news"), "videos": old.get("videos"),
+                                                    "videosUpdated": old.get("videosUpdated"), "newsUpdated": old.get("newsUpdated")})
             summaries.append(summary)
             log("농구 한국 선수:", en, summary["leagueName"])
         try:  # 순위 (V3: NBA·G리그 모두 지원)

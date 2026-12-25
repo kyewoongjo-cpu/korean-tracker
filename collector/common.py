@@ -90,7 +90,8 @@ def http_json(url, params=None, headers=None, method="GET", data=None, retries=3
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(1.5 * (i + 1))
-    raise RuntimeError(f"요청 실패: {url} ({last})")
+    safe_err = re.sub(r"(key=)[^&\s]+", r"\1***", str(last))
+    raise RuntimeError(f"요청 실패: {url} ({safe_err})")
 
 
 class Budget:

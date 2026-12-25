@@ -9,7 +9,7 @@
  "match_refresh_hours": 720,
  "standings_refresh_hours": 720,
  "news_refresh_hours": 6,
- "video_refresh_hours": 12,
+ "video_refresh_hours": 24,
  "soccer_leagues": [
   {
    "key": "epl",

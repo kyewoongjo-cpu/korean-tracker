@@ -4,7 +4,20 @@ import os
 import traceback
 
 from .common import CACHE, DATA, OVERRIDES, ROOT, Budget, load, log, now, save
-from . import baseball, basketball, media, soccer
+from . import baseball, basketball, calendar_rules, media, soccer, supplements, transfers
+
+
+def standings_list():
+    out = []
+    for f in sorted((DATA / "standings").glob("*.json")):
+        d = load(f, {}) or {}
+        lg = d.get("league") or {}
+        key = lg.get("key") or f.stem
+        if not d.get("rows"):
+            continue
+        sport = "baseball" if key.startswith(("mlb", "milb")) else "basketball" if key in ("nba", "gl") else "soccer"
+        out.append({"key": key, "name": lg.get("name") or key, "country": lg.get("country"), "sport": sport})
+    return out
 
 
 def build_index(cfg, status):
@@ -23,7 +36,10 @@ def build_index(cfg, status):
     unknown = [p["nameEn"] for p in players if not p.get("nameKnown")]
     save(DATA / "index.json", {"updated": now(), "status": status, "players": players,
                                "leagues": cfg.get("soccer_leagues", []), "unknownKoreanNames": unknown,
-                               "liveLinks": cfg.get("live_links", {})})
+                               "liveLinks": cfg.get("live_links", {}),
+                               "standingsList": standings_list(),
+                               "transfers": (load(DATA / "transfers.json", {}) or {}).get("events", []),
+                               "notices": calendar_rules.windows().get("notices", {})})
     log(f"색인 완료: 선수 {len(players)}명, 한글 이름 없는 선수 {len(unknown)}명")
 
 
@@ -37,7 +53,8 @@ def main():
     budget = Budget(max(0, daily - usage["soccer"]))
     status = {}
     steps = (("soccer", lambda: soccer.run(cfg, budget)), ("baseball", lambda: baseball.run(cfg)),
-             ("basketball", lambda: basketball.run(cfg)), ("media", lambda: media.run(cfg)))
+             ("basketball", lambda: basketball.run(cfg)), ("extra", lambda: supplements.run(cfg)),
+             ("transfers", lambda: (supplements.fetch_wikidata("baseball"), supplements.fetch_wikidata("basketball"), transfers.run())), ("media", lambda: media.run(cfg)))
     for name, fn in steps:
         try:
             fn()

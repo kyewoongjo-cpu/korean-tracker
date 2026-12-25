@@ -1,0 +1,2 @@
+{"_예시": {"date":"2026-07-01","sport":"soccer","name":"선수이름","from":{"team":"이전팀","league":"리그","country":"나라"},"to":{"team":"새팀","league":"리그","country":"나라"},"loan":false},
+ "events": []}

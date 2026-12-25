@@ -1,7 +1,9 @@
 """야구: MLB Stats API(statsapi.mlb.com, 키 없음). MLB + 마이너 전체 로스터에서 출생국가가 한국인 선수를 찾음."""
 import requests
 
-from .common import DATA, OVERRIDES, is_korean, ko_name, load, log, now, save
+from . import baseball_extra as extra
+from .calendar_rules import window_open
+from .common import CACHE, DATA, OVERRIDES, is_korean, ko_name, load, log, now, save
 
 BASE = "https://statsapi.mlb.com/api/v1"
 SPORTS = {1: "MLB", 11: "트리플A", 12: "더블A", 13: "하이A", 14: "싱글A", 16: "루키"}
@@ -68,13 +70,18 @@ def standings(season, teams):
                                                       "updated": now(), "rows": rows})
 
 
-def run(cfg):
+def run(cfg, only=None):
+    """only: 선수 번호(int) 집합을 주면 전체 로스터 스캔 없이 그 선수들만 갱신(경기 직후용)."""
     season = cfg["season"]["baseball"]
+    if not only and not window_open("baseball"):  # 트레이드 마감~시즌 종료: 기존 선수만 갱신
+        only = {int(x["id"][1:]) for x in (load(DATA / "_summary_baseball.json", []) or [])} or None
     sport_ids = ",".join(str(s) for s in SPORTS)
     teams = j("teams", {"sportIds": sport_ids, "season": season}).get("teams", [])
     team_by_id = {t["id"]: t for t in teams}
     ids = set(OVERRIDES.get("include_ids", {}).get("baseball", []))
-    for idx_t, t in enumerate(teams, 1):
+    if only:
+        ids = set(only)
+    for idx_t, t in enumerate([] if only else teams, 1):
         for rt in ("fullRoster", "active"):
             try:
                 for r in j(f"teams/{t['id']}/roster", {"rosterType": rt}).get("roster", []):
@@ -110,12 +117,40 @@ def run(cfg):
         career = [{"season": s.get("season"), "team": (s.get("team") or {}).get("name"),
                    "level": SPORTS.get((s.get("sport") or {}).get("id"), (s.get("sport") or {}).get("abbreviation")),
                    **pick(s.get("stat", {}), pitcher)} for s in splits(yby, "yearByYear")]
-        matches = []
-        for s in sorted(splits(cur, "gameLog"), key=lambda x: x.get("date", ""), reverse=True)[:10]:
+        # 올 시즌에 뛴 모든 레벨(메이저·마이너)의 경기를 합침
+        levels = {sid} | {(x.get("sport") or {}).get("id") for x in splits(yby, "yearByYear") if x.get("season") == str(season)}
+        logs = [(sid, x) for x in splits(cur, "gameLog")]
+        for lv in sorted(v for v in levels if v in SPORTS and v != sid):
+            try:
+                other = j(f"people/{p['id']}/stats", {"stats": "gameLog", "group": grp, "season": season, "sportId": lv})
+                logs += [(lv, x) for x in splits(other, "gameLog")]
+            except Exception as e:  # noqa: BLE001
+                log("경기 기록 실패", p.get("fullName"), lv, e)
+        matches, new_feeds = [], 0
+        for lv, s in sorted(logs, key=lambda x: x[1].get("date", ""), reverse=True):
             mine, opp = (s.get("team") or {}).get("name"), (s.get("opponent") or {}).get("name")
             home = s.get("isHome")
-            matches.append({"date": s.get("date"), "competition": SPORTS.get(sid), "home": mine if home else opp,
-                            "away": opp if home else mine, "win": s.get("isWin"), "stats": pick(s.get("stat", {}), pitcher)})
+            pk = (s.get("game") or {}).get("gamePk")
+            row = {"date": s.get("date"), "competition": SPORTS.get(lv), "home": mine if home else opp,
+                   "away": opp if home else mine, "win": s.get("isWin"), "status": "Final", "gamePk": pk,
+                   "stats": pick(s.get("stat", {}), pitcher)}
+            cached = pk and (CACHE / "mlb_games" / f"{pk}_{p['id']}.json").exists()
+            if pk and (cached or new_feeds < 40):  # 처음 받는 경기는 한 번 실행에 선수당 40개까지(다음 실행에서 이어서)
+                new_feeds += 0 if cached else 1
+                charts = extra.game_charts(p["id"], pk, pitcher)
+                if charts:
+                    row["charts"] = charts
+            matches.append(row)
+        try:
+            if ct.get("id"):
+                matches = extra.upcoming(j, ct["id"], sid, SPORTS.get(sid)) + matches
+        except Exception as e:  # noqa: BLE001
+            log("예정 경기 실패", p.get("fullName"), e)
+        try:
+            move_list = extra.moves(j, p["id"], season)
+        except Exception as e:  # noqa: BLE001
+            log("이동 기록 실패", p.get("fullName"), e)
+            move_list = []
         league_key = "mlb" if sid == 1 else f"milb-{sid}"
         en = p.get("fullName")
         summary = {"id": pid, "sport": "baseball", "group": "mlb" if sid == 1 else "milb", "country": "USA",
@@ -123,14 +158,18 @@ def run(cfg):
                    "teamId": ct.get("id"), "parent": team.get("parentOrgName"), "pos": pos.get("abbreviation"),
                    "positionName": pos.get("name"), "number": p.get("primaryNumber"), "age": p.get("currentAge"),
                    "height": p.get("height"), "bats": (p.get("batSide") or {}).get("code"),
-                   "throws": (p.get("pitchHand") or {}).get("code"), "photo": None,
+                   "throws": (p.get("pitchHand") or {}).get("code"), "photo": extra.headshot(p["id"]),
                    "name": ko_name(en, f"{p.get('lastName')} {p.get('firstName')}", pid=pid) or en,
                    "nameEn": en, "nameKnown": bool(ko_name(en, pid=pid)), "seen": now()}
         summaries.append(summary)
-        from .common import load  # 뉴스/영상 보존
         old = load(DATA / "players" / f"{pid}.json", {}) or {}
         save(DATA / "players" / f"{pid}.json", {"info": summary, "season": pick(season_split, pitcher),
                                                 "career": career, "matches": matches,
+                                                "moves": move_list, "charts": extra.merge_charts(matches),
+                                                "videosUpdated": old.get("videosUpdated"), "newsUpdated": old.get("newsUpdated"),
                                                 "news": old.get("news"), "videos": old.get("videos")})
     standings(season, teams)
+    if only:  # 일부만 갱신했으면 나머지 선수는 그대로 둠
+        done = {x["id"] for x in summaries}
+        summaries += [x for x in (load(DATA / "_summary_baseball.json", []) or []) if x["id"] not in done]
     save(DATA / "_summary_baseball.json", summaries)

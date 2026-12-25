@@ -23,3 +23,23 @@
 - **증상**: `players?team=X&season=2024&page=4` 호출 시 `{'plan': 'Free plans are limited to a maximum value of 3 for the Page parameter'}` 오류 발생. 기존 코드가 `"limit"` 문자열 때문에 이를 일일 한도 초과로 오판해 팀 스캔이 중단됨.
 - **조치**: `collector/soccer.py`에 `PageLimitReached` 예외 및 `_PAGE_CAP` 캐싱을 추가해 팀당 최대 3페이지(60명)까지 안전하게 스캔하고 다음 팀으로 넘어가도록 수정. `config/config.json`은 `season.soccer: 2024`, `rescan_hours`/`match_refresh_hours`/`standings_refresh_hours: 720`으로 조정(유료 전환 시 `2026`, `72`, `6`, `12`로 복구).
 - **남은 제한**: 팀당 4페이지 이후(유소년·임대 포함 60명 초과분)에 있는 선수는 무료 플랜에서 스캔되지 않을 수 있음.
+
+## 4. API-Football 계정 정지 상태 (2026-12-26)
+- **상태**: 계정 정지 상태로 호출 금지 지시 → 이번 patch4 검증에서 API-Football은 **한 번도 호출하지 않음**.
+- **미검증 항목**: `/transfers`(임대 판단·`type: "Loan"`), 실제 `passAccuracy` 값(성공 개수인지 `%`인지)은 기존 `s2910.json`/`s356237.json`에 패스 기록이 없어 계정 해제 후 확인 필요.
+- **대체 동작**: `supplements.py`(위키데이터 + `football-data.org`)로 축구 선수 27명과 주요 8개 리그 순위표·경기 일정을 정상 보완함.
+
+## 5. `cdn.nba.com` 일정 JSON 403 차단 (2026-12-26, 해결됨)
+- **증상**: `https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json` 호출 시 `403 Forbidden`.
+- **조치**: `collector/supplements.py`의 `basketball()`에서 `nba_api.stats.endpoints.scheduleleaguev2.ScheduleLeagueV2`를 우선 사용하도록 수정(`177 gameDates` 정상 응답 확인). 단, GitHub Actions(클라우드 IP)에서는 기존과 동일하게 `stats.nba.com`이 차단될 수 있음.
+
+## 6. 위키데이터(커뮤니티 데이터) 오래된 소속팀 / 수동 확인 필요 (2026-12-26)
+- **증상**: 종료일(`P582`)이 비어 있는 오래된 기록이 남아 있음.
+  - 현재 유럽·미국 목록에 포함된 확인 필요 선수: `홍윤상`(1. FC Nürnberg II, 2022~), `홍현석`(KAA 헨트, 2022~), `이동경`(FC 한자 로스토크, 2022~), `이지한`(SC 프라이부르크 II, 2022~), `박예은`(WSL), `케이시 페어`(NWSL).
+  - `김지수`: `football-data.org`가 Brentford FC(PL 명단)로 덮어썼으나, 위키데이터 기반 `loan: true`(카이저슬라우테른 임대) 표시가 함께 남아 있음.
+- **조치**: 일본·중국·태국·카타르 등 비유럽/비미국 팀이 `eu` 그룹에 들어가던 버그와 `(축구 선수)` 괄호 표기는 코드에서 수정함. 실제와 다른 선수·이적은 `config/transfers_manual.json` 또는 `config/overrides.json`으로 보정 가능.
+
+## 7. 마이너리그 일부 경기장 투구 좌표 없음 / 브라우저 사진칸 미검증 (2026-12-26)
+- **야구**: 더블A/하이A/싱글A 일부 경기장은 Statcast 투구 좌표(`pitches`)가 없고 타구 좌표(`spray`)만 제공됨(MLB·일부 루키 리그는 둘 다 정상).
+- **사진칸(`web/photos.js`)**: Node 문법 검사(`node --check`)와 `smoke_front.js` 마크업 확인은 완료했으나, 실제 휴대폰 브라우저에서 사진 추가 → 새로고침 후 유지 → 삭제 동작은 사용자가 직접 확인 필요.
+- **GitHub Actions 비공개 저장소 시간**: `watch.yml`이 30분마다 실행됨(48회/일). 저장소가 비공개라면 무료 월간 한도(2,000분)에 가까워질 수 있으니 GitHub Settings → Billing에서 사용량 확인 필요.

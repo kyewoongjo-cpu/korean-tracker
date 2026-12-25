@@ -38,6 +38,8 @@ def fake_api(path, params, budget):
                               "teams": {"home": {"name": "Atletico Madrid"}, "away": {"name": "Barcelona"}}, "goals": {"home": 1, "away": 2}}]}
     if path == "fixtures/players":
         return {"response": [{"players": [{"player": {"id": 1}, "statistics": [{"games": {"minutes": 60, "rating": "6.9"}, "shots": {"total": 1, "on": 1}, "passes": {"total": 19, "key": 1, "accuracy": "17"}, "goals": {}, "tackles": {}, "duels": {}, "dribbles": {}, "fouls": {}, "cards": {}}]}]}]}
+    if path == "transfers":
+        return {"response": []}
     raise AssertionError(path)
 
 soccer.api = fake_api

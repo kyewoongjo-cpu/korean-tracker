@@ -3,6 +3,7 @@ import hashlib
 import html
 import os
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from urllib.parse import quote
 
@@ -75,14 +76,71 @@ def translate(texts):
     return [cache.get(hashlib.md5(t.encode()).hexdigest()) for t in texts]
 
 
-def youtube(query, n=4):
+# 공식 채널 이름(정확히 일치할 때만 인정). 필요하면 config.json 의 "official_channels" 에 추가
+OFFICIAL_CHANNELS = [
+    "MLB", "MiLB", "Minor League Baseball", "NBA", "NBA G League", "FIBA", "FIBA Basketball",
+    "Premier League", "LALIGA", "LALIGA EA SPORTS", "Bundesliga", "Serie A",
+    "Ligue 1", "Ligue 1 McDonald's", "Major League Soccer", "MLS", "UEFA", "FIFA", "AFC",
+    "Eredivisie", "Liga Portugal", "EFL", "Scottish Premiership", "Trendyol Süper Lig", "Süper Lig",
+    "SPOTV", "SPOTV NOW", "쿠팡플레이 스포츠", "tvN SPORTS", "KBS 스포츠", "MBC스포츠", "SBS 스포츠", "KFA",
+]
+
+
+def _fold_latin(s):
+    out = []
+    for ch in str(s or ""):
+        if ord(ch) < 128 or "가" <= ch <= "힣":
+            out.append(ch)
+        else:
+            d = "".join(c for c in unicodedata.normalize("NFKD", ch) if not unicodedata.combining(c))
+            out.append(d)
+    return "".join(out)
+
+
+def _key(s):
+    s = _fold_latin(s).lower()
+    s = re.sub(r"\b(official|fc|cf|afc|jk|sc|ac|as|sv|vfl|tsg|de|la)\b", "", s)
+    return re.sub(r"[^0-9a-z가-힣]", "", s)
+
+
+def is_official(channel, team, extra_channels=()):
+    k = _key(channel)
+    if not k:
+        return False
+    names = {_key(c) for c in list(OFFICIAL_CHANNELS) + list(extra_channels)}
+    return k in names or (bool(team) and k == _key(team))
+
+
+def relevant(title, name_en, name_ko, team):
+    """제목에 선수 이름이 있거나, 소속팀의 하이라이트여야 함."""
+    t = str(title or "").lower()
+    parts = [p for p in re.split(r"\s+", str(name_en or "").lower()) if p]
+    if parts and all(p in t for p in parts):
+        return True
+    if name_ko and name_ko in str(title):
+        return True
+    if "highlight" not in t and "하이라이트" not in t:
+        return False
+    skip = {"city", "united", "angeles", "real", "club", "sporting", "athletic", "york", "saint"}
+    words = [w for w in re.split(r"\W+", str(team or "").lower()) if len(w) >= 4 and w not in skip]
+    return any(re.search(r"\b" + re.escape(w) + r"\b", t) for w in words)
+
+
+def youtube(query, n=25):
     key = os.environ.get("YOUTUBE_API_KEY")
     if not key:
         return None
     j = http_json("https://www.googleapis.com/youtube/v3/search", {"part": "snippet", "q": query, "type": "video",
-                  "maxResults": n, "order": "date", "key": key})
+                  "videoEmbeddable": "true", "maxResults": n, "order": "relevance", "key": key})
     return [{"videoId": i["id"]["videoId"], "title": clean(i["snippet"]["title"]), "channel": i["snippet"]["channelTitle"],
              "date": i["snippet"]["publishedAt"]} for i in j.get("items", [])]
+
+
+def official_only(videos, s, extra_channels=(), limit=4):
+    out = [dict(v, official=True) for v in videos
+           if is_official(v.get("channel"), s.get("team"), extra_channels)
+           and relevant(v.get("title"), s.get("nameEn"), s.get("name") if s.get("nameKnown") else None, s.get("team"))]
+    return sorted(out, key=lambda v: v.get("date") or "", reverse=True)[:limit]
 
 
 def run(cfg):
@@ -123,10 +181,12 @@ def run(cfg):
             "local": local if local is not None else prev_news.get("local", []),
         }
         try:
-            if age_hours(d.get("videosUpdated")) >= cfg.get("video_refresh_hours", 12):
-                v = youtube(f"{s['nameEn']} highlights")
+            stale = any("official" not in v for v in (d.get("videos") or []))  # 예전 방식 영상은 다시 받음
+            if stale or age_hours(d.get("videosUpdated")) >= cfg.get("video_refresh_hours", 24):
+                v = youtube(f"{s['nameEn']} {s.get('team') or ''} highlights")
                 if v is not None:
-                    d["videos"], d["videosUpdated"] = v, now()
+                    d["videos"] = official_only(v, s, cfg.get("official_channels", []))
+                    d["videosUpdated"] = now()
         except Exception as e:  # noqa: BLE001
             log("영상 실패", s["nameEn"], e)
         if news_ok:

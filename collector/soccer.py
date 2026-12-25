@@ -6,6 +6,7 @@ import os
 import re
 import time
 
+from .calendar_rules import window_open
 from .common import (CACHE, DATA, Budget, age_hours, is_korean, ko_name, load, log, now, save, http_json)
 
 BASE = "https://v3.football.api-sports.io"
@@ -19,6 +20,10 @@ class BudgetExhausted(Exception):
 
 class PageLimitReached(Exception):
     pass
+
+
+class AccountSuspended(RuntimeError):
+    """계정 정지 상태: 더 호출하지 않고 바로 멈춤."""
 
 
 _PAGE_CAP = None
@@ -36,6 +41,8 @@ def api(path, params, budget, _retry=True):
     err = j.get("errors")
     if err:  # 정상이면 [] 또는 {}
         es = str(err).lower()
+        if "suspended" in es:
+            raise AccountSuspended(f"API 오류({path}): {err}")
         if "ratelimit" in es and _retry:
             log("분당 속도 제한 감지 → 62초 대기 후 재시도:", path, err)
             time.sleep(62)
@@ -171,17 +178,19 @@ def fixture_stats(fid, budget):
     return out
 
 
-def fetch_matches(team_id, season, pid, budget, n=5):
+def fetch_matches(team_id, season, pid, budget, n=8):
     out = []
     all_fx = api("fixtures", {"team": team_id, "season": season}, budget).get("response", [])
     upcoming = sorted([f for f in all_fx if f["fixture"]["status"]["short"] not in FIN],
-                      key=lambda f: f["fixture"]["date"])[:1]
+                      key=lambda f: f["fixture"]["date"])[:8]
     finished = sorted([f for f in all_fx if f["fixture"]["status"]["short"] in FIN],
                       key=lambda f: f["fixture"]["date"], reverse=True)[:n]
     for f in upcoming + finished:
         row = {"date": f["fixture"]["date"], "competition": f["league"]["name"],
                "home": f["teams"]["home"]["name"], "away": f["teams"]["away"]["name"],
                "score": [f["goals"]["home"], f["goals"]["away"]], "status": f["fixture"]["status"]["short"]}
+        if row["status"] not in FIN:
+            row["upcoming"] = True
         if row["status"] in FIN:
             row["stats"] = fixture_stats(f["fixture"]["id"], budget).get(pid[1:])
         out.append(row)
@@ -193,7 +202,7 @@ def fetch_career(player_api_id, season, budget, years=4):
     for y in range(season - 1, season - 1 - years, -1):
         try:
             j = api("players", {"id": player_api_id, "season": y}, budget)
-        except BudgetExhausted:
+        except (BudgetExhausted, AccountSuspended):
             raise
         except RuntimeError as e:
             log("커리어 연도 건너뜀", player_api_id, y, e)
@@ -204,12 +213,64 @@ def fetch_career(player_api_id, season, budget, years=4):
                 out.append({"season": f"{str(y)[2:]}/{str(y + 1)[2:]}", "team": (s.get("team") or {}).get("name"),
                             "competition": (s.get("league") or {}).get("name"), "games": i(g.get("appearences")),
                             "minutes": i(g.get("minutes")), "rating": num(g.get("rating")),
-                            "goals": i(go.get("total")), "assists": i(go.get("assists"))})
+                            "goals": i(go.get("total")), "assists": i(go.get("assists")),
+                            "national": is_national((s.get("team") or {}).get("name"))})
     return out
+
+
+def is_national(team):
+    t = str(team or "")
+    return bool(re.match(r"^(south korea|korea republic|korea)( u\d\d)?$", t, re.I))
+
+
+def resolve_team(transfers, cutoff):
+    """이적 기록에서 기준일 현재 소속팀과 임대 여부를 판단."""
+    past = sorted([t for t in transfers if t.get("date") and t["date"] <= cutoff], key=lambda t: t["date"], reverse=True)
+    if not past:
+        return None
+    t = past[0]
+    kind = str(t.get("type") or "").lower()
+    team_in = (t.get("teams") or {}).get("in") or {}
+    team_out = (t.get("teams") or {}).get("out") or {}
+    on_loan = "loan" in kind and not any(w in kind for w in ("back", "return", "end"))
+    loan = {"status": "out", "parent": team_out.get("name"), "to": team_in.get("name"), "since": t["date"]} if on_loan else None
+    return {"team": team_in, "loan": loan}
+
+
+def apply_transfers(rec, season, cfg):
+    """임대·이적을 선수 요약에 반영. 데이터 시즌보다 미래의 이적은 섞지 않음."""
+    if not rec.get("transfers"):
+        return
+    cutoff = min(now()[:10], f"{season + 1}-06-30")
+    res = resolve_team(rec["transfers"], cutoff)
+    if not res or not res["team"].get("id"):
+        return
+    s = rec["summary"]
+    s["loan"] = res["loan"]
+    if res["team"]["id"] == s.get("teamId"):
+        return
+    s["team"], s["teamId"] = res["team"].get("name"), res["team"]["id"]
+    for lg in cfg["soccer_leagues"]:
+        st = load(DATA / "standings" / f"{lg['key']}.json", {}) or {}
+        if any(r.get("teamId") == s["teamId"] for r in st.get("rows", [])):
+            s.update({"leagueKey": lg["key"], "leagueName": lg["name"], "country": lg["country"],
+                      "group": lg["region"], "tier": lg["tier"]})
+            return
+    s["leagueKey"], s["leagueName"] = None, "리그 정보 없음"
 
 
 def refresh_player(pid, rec, season, budget, cfg):
     """경기(6시간마다)와 커리어(주 1회)를 갱신. 처음 발견된 선수도 바로 채움."""
+    if age_hours(rec.get("transfersUpdated")) >= 24 * 7:  # 임대·이적 확인(주 1회, 1번 호출)
+        try:
+            res = api("transfers", {"player": int(pid[1:])}, budget).get("response", [])
+            rec["transfers"] = (res[0].get("transfers") if res else []) or []
+            rec["transfersUpdated"] = now()
+        except (BudgetExhausted, AccountSuspended):
+            raise
+        except RuntimeError as e:
+            log("이적 기록 실패", pid, e)
+    apply_transfers(rec, season, cfg)
     tid = rec["summary"]["teamId"]
     if age_hours(rec.get("matchesUpdated")) >= cfg.get("match_refresh_hours", 6):
         rec["matches"] = fetch_matches(tid, season, pid, budget)
@@ -225,7 +286,8 @@ def write_outputs(known):
         path = DATA / "players" / f"{pid}.json"
         old = load(path, {}) or {}
         save(path, {"info": r["summary"], "season": r.get("season"), "career": r.get("career", []),
-                    "matches": r.get("matches", []), "news": old.get("news"), "videos": old.get("videos")})
+                    "matches": r.get("matches", []), "news": old.get("news"), "videos": old.get("videos"),
+                    "videosUpdated": old.get("videosUpdated"), "newsUpdated": old.get("newsUpdated")})
 
 
 def run(cfg, budget):
@@ -243,7 +305,7 @@ def run(cfg, budget):
                 try:
                     rows = fetch_standings(lg, season, budget)
                     save(sp, {"league": lg, "updated": now(), "rows": rows})
-                except BudgetExhausted:
+                except (BudgetExhausted, AccountSuspended):
                     raise
                 except Exception as e:  # noqa: BLE001
                     log("순위 실패", lg["key"], e)
@@ -260,6 +322,8 @@ def run(cfg, budget):
             if age_hours(scan.get(str(tid))) < cfg.get("rescan_hours", 72):
                 continue
             lg, tname = teams[tid]
+            if known and not window_open("soccer", lg["country"]):
+                continue  # 이적시장이 닫혀 있으면 로스터를 새로 훑지 않음(기존 선수 기록은 위에서 갱신)
             found = scan_team(tid, season, budget)
             ids = set()
             for e in found:
@@ -267,11 +331,11 @@ def run(cfg, budget):
                 summary["seasonYear"] = f"{str(season)[2:]}/{str(season + 1)[2:]}"
                 ids.add(summary["id"])
                 prev = known.get(summary["id"], {})
-                prev.update({"summary": summary, "season": seasonstats})
+                prev.update({"summary": summary, "season": seasonstats, "scanTeamId": tid})
                 known[summary["id"]] = prev
                 log("한국 선수 발견:", summary["name"], "-", tname)
                 refresh_player(summary["id"], known[summary["id"]], season, budget, cfg)
-            for pid in [p for p, r in known.items() if r["summary"]["teamId"] == tid and p not in ids]:
+            for pid in [p for p, r in known.items() if r.get("scanTeamId", r["summary"]["teamId"]) == tid and p not in ids]:
                 del known[pid]
             scan[str(tid)] = now()
             save(CACHE / "soccer_scan.json", scan)
@@ -279,5 +343,7 @@ def run(cfg, budget):
     except BudgetExhausted:
         log("오늘 호출 예산을 다 써서 멈춤 - 다음 실행에서 이어서 진행")
     finally:
+        for rec in known.values():
+            apply_transfers(rec, season, cfg)
         save(DATA / "_soccer_known.json", known)
         write_outputs(known)
