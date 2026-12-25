@@ -25,7 +25,7 @@
   - **축구 병합**: 총 **27명**(API-Football은 정지 상태라 미호출). 이적시장 `transfers.json` 3건 생성(고우석·황희찬·이강인).
 - [x] **P4-7** 뉴스·영상(`media.run`) 실호출 통과: **네이버 API HUB** 정상 작동(44/44명 전원 수집), 현지 뉴스 39/44명, 공식 유튜브 영상 24/44명. `media.py`에서 라틴 악센트/접속사(`Atlético de Madrid` 등) 정규화 및 `FIBA`/`FIBA Basketball`/`MLS`/`KFA` 공식 채널 추가. `common.http_json` 오류 메시지의 API 키 마스킹 추가.
 - [x] **P4-8** `python -m collector.watch` 실행 정상 (`새로 끝난 경기 없음`, exit 0). 전체 색인(`index.json`): 선수 **44명**, 한글 이름 미등록 **1명**(`Jayden Kim`), 순위표 **52개**, 이적 **3건**.
-- [ ] **P4-9** GitHub 배포 및 사용자 안내 (진행 중)
+- [x] **P4-9** GitHub 배포 완료 (`d1a6f2d`): 원격 자동 갱신 이력(`c8ab9f3`, 2024 축구 스캔 54팀·8명 캐시 보존) 병합 후 `origin/main` 푸시 완료. (`.env` 및 `korean-tracker-patch4.zip` 제외 확인)
 
 ## 참고
 - Python 경로: `%LOCALAPPDATA%\Programs\Python\Python312\python.exe` (현재 세션 기준 PATH 미반영 가능)
