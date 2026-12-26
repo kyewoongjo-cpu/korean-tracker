@@ -238,7 +238,7 @@ def apply_footballdata(board, players, can_add):
             board.patch_file(row, p["matches"])
 
 
-def nba_upcoming(schedule, team_id, now_iso=None, limit=8, competition="NBA"):
+def nba_upcoming(schedule, team_id, now_iso=None, limit=None, competition="NBA"):
     now_iso = now_iso or dt.datetime.now(dt.timezone.utc).isoformat()
     out = []
     for day in (schedule.get("leagueSchedule") or {}).get("gameDates", []):
@@ -248,7 +248,8 @@ def nba_upcoming(schedule, team_id, now_iso=None, limit=8, competition="NBA"):
             if team_id in (h.get("teamId"), a.get("teamId")) and when and when > now_iso[:19]:
                 nm = lambda t: f"{t.get('teamCity', '')} {t.get('teamName', '')}".strip()  # noqa: E731
                 out.append({"date": when, "competition": competition, "home": nm(h), "away": nm(a), "upcoming": True, "status": "NS"})
-    return sorted(out, key=lambda x: x["date"])[:limit]
+    out.sort(key=lambda x: x["date"])
+    return out[:limit] if limit is not None else out
 
 
 def soccer(cfg):
