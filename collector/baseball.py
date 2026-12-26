@@ -80,7 +80,7 @@ def run(cfg, only=None):
     team_by_id = {t["id"]: t for t in teams}
     ids = set(OVERRIDES.get("include_ids", {}).get("baseball", []))
     if only:
-        ids = set(only)
+        ids = set(only) | set(OVERRIDES.get("include_ids", {}).get("baseball", []))
     for idx_t, t in enumerate([] if only else teams, 1):
         for rt in ("fullRoster", "active"):
             try:
@@ -96,7 +96,8 @@ def run(cfg, only=None):
     for k in range(0, len(ids), 200):
         chunk = ids[k:k + 200]
         people += j("people", {"personIds": ",".join(str(x) for x in chunk), "hydrate": "currentTeam"}).get("people", [])
-    kor = [p for p in people if is_korean(p.get("birthCountry"))]
+    wanted = set(OVERRIDES.get("include_ids", {}).get("baseball", []))
+    kor = [p for p in people if is_korean(p.get("birthCountry")) or p["id"] in wanted]
     log(f"야구: 로스터 {len(ids)}명 중 한국 출생 {len(kor)}명")
     summaries = []
     for p in kor:

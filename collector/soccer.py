@@ -281,7 +281,10 @@ def refresh_player(pid, rec, season, budget, cfg):
 
 
 def write_outputs(known):
-    save(DATA / "_summary_soccer.json", [r["summary"] for r in known.values()])
+    # API-Football 결과만 쓸 때 보완 소스(위키데이터 w*, football-data.org f*) 선수가 사라지지 않게 유지
+    prev_summary = load(DATA / "_summary_soccer.json", []) or []
+    extras = [r for r in prev_summary if r.get("id") and r["id"] not in known]
+    save(DATA / "_summary_soccer.json", [r["summary"] for r in known.values()] + extras)
     for pid, r in known.items():
         path = DATA / "players" / f"{pid}.json"
         old = load(path, {}) or {}
@@ -290,11 +293,16 @@ def write_outputs(known):
                     "videosUpdated": old.get("videosUpdated"), "newsUpdated": old.get("newsUpdated")})
 
 
+DISABLED_FILE = CACHE / "soccer_disabled.json"
+
+
 def run(cfg, budget):
     season = cfg["season"]["soccer"]
     known = load(DATA / "_soccer_known.json", {}) or {}
     scan = load(CACHE / "soccer_scan.json", {}) or {}
     teams = {}
+    did_work = False
+    suspended = False
     try:
         for lg in cfg["soccer_leagues"]:
             sp = DATA / "standings" / f"{lg['key']}.json"
@@ -305,6 +313,7 @@ def run(cfg, budget):
                 try:
                     rows = fetch_standings(lg, season, budget)
                     save(sp, {"league": lg, "updated": now(), "rows": rows})
+                    did_work = True
                 except (BudgetExhausted, AccountSuspended):
                     raise
                 except Exception as e:  # noqa: BLE001
@@ -314,7 +323,11 @@ def run(cfg, budget):
                 teams[r["teamId"]] = (lg, r["team"])
         # 1) 이미 찾은 선수: 경기/커리어 갱신
         for pid, rec in known.items():
+            before = (rec.get("transfersUpdated"), rec.get("matchesUpdated"), rec.get("careerUpdated"))
             refresh_player(pid, rec, season, budget, cfg)
+            after = (rec.get("transfersUpdated"), rec.get("matchesUpdated"), rec.get("careerUpdated"))
+            if after != before:
+                did_work = True
             save(DATA / "_soccer_known.json", known)
         # 2) 로스터 스캔: 오래된 팀부터, 같은 조건이면 1부 리그(tier=1)부터
         order = sorted(teams, key=lambda t: (scan.get(str(t), ""), teams[t][0]["tier"]))
@@ -325,6 +338,7 @@ def run(cfg, budget):
             if known and not window_open("soccer", lg["country"]):
                 continue  # 이적시장이 닫혀 있으면 로스터를 새로 훑지 않음(기존 선수 기록은 위에서 갱신)
             found = scan_team(tid, season, budget)
+            did_work = True
             ids = set()
             for e in found:
                 summary, seasonstats = make_record(e, lg, tname, tid)
@@ -340,10 +354,16 @@ def run(cfg, budget):
             scan[str(tid)] = now()
             save(CACHE / "soccer_scan.json", scan)
             save(DATA / "_soccer_known.json", known)
+    except AccountSuspended as e:
+        suspended = True
+        save(DISABLED_FILE, {"suspended": True, "at": now(), "reason": str(e)[:200]})
+        log("API-Football 계정 정지 감지 → 이후 자동 호출 중단:", e)
+        raise
     except BudgetExhausted:
         log("오늘 호출 예산을 다 써서 멈춤 - 다음 실행에서 이어서 진행")
     finally:
-        for rec in known.values():
-            apply_transfers(rec, season, cfg)
-        save(DATA / "_soccer_known.json", known)
-        write_outputs(known)
+        if did_work and not suspended:
+            for rec in known.values():
+                apply_transfers(rec, season, cfg)
+            save(DATA / "_soccer_known.json", known)
+            write_outputs(known)

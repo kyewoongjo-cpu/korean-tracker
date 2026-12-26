@@ -4,7 +4,7 @@ import os
 import traceback
 
 from .common import CACHE, DATA, OVERRIDES, ROOT, Budget, load, log, now, save
-from . import baseball, basketball, calendar_rules, media, soccer, supplements, transfers
+from . import baseball, basketball, breaker, calendar_rules, media, soccer, supplements, transfers
 
 
 def standings_list():
@@ -36,6 +36,7 @@ def build_index(cfg, status):
     unknown = [p["nameEn"] for p in players if not p.get("nameKnown")]
     save(DATA / "index.json", {"updated": now(), "status": status, "players": players,
                                "leagues": cfg.get("soccer_leagues", []), "unknownKoreanNames": unknown,
+                               "repo": os.environ.get("GITHUB_REPOSITORY") or (load(DATA / "index.json", {}) or {}).get("repo") or cfg.get("repo"),
                                "liveLinks": cfg.get("live_links", {}),
                                "standingsList": standings_list(),
                                "transfers": (load(DATA / "transfers.json", {}) or {}).get("events", []),
@@ -54,13 +55,21 @@ def main():
     status = {}
     steps = (("soccer", lambda: soccer.run(cfg, budget)), ("baseball", lambda: baseball.run(cfg)),
              ("basketball", lambda: basketball.run(cfg)), ("extra", lambda: supplements.run(cfg)),
-             ("transfers", lambda: (supplements.fetch_wikidata("baseball"), supplements.fetch_wikidata("basketball"), transfers.run())), ("media", lambda: media.run(cfg)))
+             ("transfers", lambda: (supplements.fetch_wikidata("baseball"), supplements.fetch_wikidata("basketball"), transfers.run())),
+             ("media", lambda: media.run(cfg)))
     for name, fn in steps:
+        if not breaker.allowed(name, cfg):  # 꺼두었거나 에러로 쉬는 중이면 호출하지 않음
+            old = (load(DATA / "index.json", {}) or {}).get("status", {}).get(name, {})
+            status[name] = {"ok": True, "skipped": True, "at": now(),
+                            "lastOk": old.get("at") if old.get("ok") and not old.get("skipped") else old.get("lastOk")}
+            continue
         try:
             fn()
+            breaker.ok(name)
             status[name] = {"ok": True, "at": now()}
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
+            breaker.fail(name, e)
             old = (load(DATA / "index.json", {}) or {}).get("status", {}).get(name, {})
             status[name] = {"ok": False, "error": str(e)[:300], "at": now(), "lastOk": old.get("at") if old.get("ok") else old.get("lastOk")}
     usage["soccer"] += budget.used

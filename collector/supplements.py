@@ -8,7 +8,7 @@ import re
 import time
 
 from .calendar_rules import window_open
-from .common import CACHE, DATA, http_json, is_korean, ko_name, load, log, norm, now, save
+from .common import CACHE, DATA, ROOT, http_json, is_korean, ko_name, load, log, norm, now, save
 
 OCC = {"soccer": "Q937857", "baseball": "Q10871364", "basketball": "Q3665646"}
 FD = "https://api.football-data.org/v4"
@@ -17,6 +17,7 @@ FD_COMPS = {"PL": ("Premier League", "England"), "ELC": ("Championship", "Englan
             "DED": ("Eredivisie", "Netherlands"), "PPL": ("Primeira Liga", "Portugal")}
 NBA_SCHEDULE = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"
 
+PICK = "wdt:P106 wd:%s; wdt:P27 wd:Q884;"
 SPARQL = """SELECT ?p ?pKo ?pEn ?club ?clubKo ?clubEn ?leagueEn ?countryEn ?start ?end ?howEn WHERE {
  ?p wdt:P106 wd:%s; wdt:P27 wd:Q884; wdt:P569 ?birth; p:P54 ?st. FILTER(YEAR(?birth) >= 1983)
  ?st ps:P54 ?club; pq:P580 ?start. OPTIONAL { ?st pq:P582 ?end }
@@ -61,6 +62,17 @@ def parse_wikidata(res, today=None):
         p.update({"cur": cur, "prev": prev[-1] if prev else None, "history": st})
         out.append(p)
     return out
+
+
+def query_players(qids):
+    """지정한 선수들(국적 무관)의 소속 기록."""
+    ids = " ".join(f"wd:{q}" for q in qids if re.fullmatch(r"Q\d+", q))
+    if not ids:
+        return []
+    q = SPARQL.replace("?p wdt:P106 wd:%s; wdt:P27 wd:Q884; wdt:P569 ?birth;", "VALUES ?p { " + ids + " } ?p wdt:P106 wd:Q937857; wdt:P569 ?birth;")
+    res = http_json("https://query.wikidata.org/sparql", {"query": q, "format": "json"},
+                    headers={"User-Agent": "korean-tracker/1.0 (personal project)", "Accept": "application/sparql-results+json"})
+    return parse_wikidata(res)
 
 
 def fetch_wikidata(sport):
@@ -133,11 +145,11 @@ def apply_wikidata(board, players, can_add):
     cutoff = str(dt.date.today().year - 4)
     for p in players:
         cur = p["cur"]
-        if cur["country"] == "South Korea" or cur["start"] < cutoff:
+        if not p.get("wanted") and (cur["country"] == "South Korea" or cur["start"] < cutoff):
             continue
         en = p.get("en") or p.get("ko")
         country = fix_country(cur["country"], cur.get("league"))
-        if country not in EU_US:
+        if not p.get("wanted") and country not in EU_US:
             continue
         row = board.find(en, p.get("ko"))
         ko = p.get("ko") or ko_name(en)
@@ -150,7 +162,7 @@ def apply_wikidata(board, players, can_add):
                 row.update(info, leagueKey=None, teamId=None)
                 row.pop("teamRank", None)
                 board.patch_file(row)
-        elif can_add(country):
+        elif p.get("wanted") or can_add(country, f"w{p['qid']}"):
             career = [{"season": s["start"][:4], "team": s["team"], "competition": s.get("league")} for s in reversed(p["history"])]
             board.add(dict(info, id=f"w{p['qid']}", sport="soccer", leagueKey=None, teamId=None, name=ko or en,
                            nameEn=en, nameKnown=bool(ko), seen=now()), career)
@@ -219,7 +231,7 @@ def apply_footballdata(board, players, can_add):
                 row.setdefault("statsTeam", row.get("team"))
             row.update(info)
             board.patch_file(row, p["matches"])
-        elif can_add(p["country"]):
+        elif can_add(p["country"], f"f{p['id']}"):
             row = dict(info, id=f"f{p['id']}", sport="soccer", name=ko_name(p["en"]) or p["en"], nameEn=p["en"],
                        nameKnown=bool(ko_name(p["en"])), pos=p.get("pos"), seen=now())
             board.add(row)
@@ -241,10 +253,22 @@ def nba_upcoming(schedule, team_id, now_iso=None, limit=8):
 
 def soccer(cfg):
     board = Board("soccer")
-    can_add = lambda country: window_open("soccer", country) or not board.rows  # noqa: E731
-    apply_wikidata(board, fetch_wikidata("soccer"), can_add)
+    # 처음 한 번은 기간과 상관없이 채우고, 한 번 추가된 선수는 다시 사라지지 않게 기억함
+    memo = load(CACHE / "extra_players.json", {}) or {}
+    seen = set(memo.get("ids", []))
+    can_add = lambda country, pid: not memo.get("done") or pid in seen or window_open("soccer", country)  # noqa: E731
+    wiki = fetch_wikidata("soccer")
+    apply_wikidata(board, wiki, can_add)
     apply_footballdata(board, fetch_footballdata(), can_add)
+    wanted = [r["qid"] for r in (load(ROOT / "config" / "watchlist.json", {}) or {}).get("soccer", [])]
+    if wanted:
+        try:
+            apply_wikidata(board, [dict(p, wanted=True) for p in query_players(wanted)], can_add)
+        except Exception as e:  # noqa: BLE001
+            log("추가 선수 조회 실패", e)
     board.save()
+    ids = seen | {r["id"] for r in board.rows if r["id"][0] in "wf"}
+    save(CACHE / "extra_players.json", {"ids": sorted(ids), "done": bool(memo.get("done") or wiki)})
 
 
 def basketball():

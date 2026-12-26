@@ -1,0 +1,40 @@
+name: 선수 추가
+on:
+  workflow_dispatch:
+    inputs:
+      sport:
+        description: 종목
+        type: choice
+        options: [soccer, baseball, basketball]
+        required: true
+      name:
+        description: 선수 이름(영문 전체 이름 권장)
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m collector.add_player && python -m collector.run_all
+        env:
+          ADD_SPORT: ${{ inputs.sport }}
+          ADD_NAME: ${{ inputs.name }}
+          NCP_APIGW_API_KEY_ID: ${{ secrets.NCP_APIGW_API_KEY_ID }}
+          NCP_APIGW_API_KEY: ${{ secrets.NCP_APIGW_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+      - run: |
+          git config user.name "data-bot"
+          git config user.email "data-bot@users.noreply.github.com"
+          git add config web/data cache
+          git diff --cached --quiet || (git commit -m "선수 추가" && git pull --rebase && git push)
