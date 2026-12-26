@@ -456,11 +456,16 @@ function chartPanel(ch, sp, tab, info) {
       return h + chartBox(Charts.dots(tab === 'drib' ? ch.dribbles : ch.defense, map, cf), NOCHART_SOCCER);
     }
   } else if (sp === 'baseball') {
+    var bp = isPitcher(info);
     if (tab === 'spray') {
+      h += '<p class="note">' + (bp ? '내가 던진 공을 상대 타자가 친 <b>피타구 위치</b>예요.' : '내가 친 타구가 떨어진 위치예요.') + '</p>';
       h += chipRow([['all', '전체'], ['hr', '홈런'], ['hit', '안타'], ['out', '아웃']], cf, 'cf');
       return h + chartBox(Charts.spray(ch.spray, cf), '타구 좌표가 없어요. (마이너리그 일부 경기는 좌표를 제공하지 않아요)') + legend([['#dc2626', '홈런'], ['#16a34a', '안타'], ['#9ca3af', '아웃']]);
     }
-    if (tab === 'zone') return chartBox(Charts.zone(ch.pitches, ch.zone), '이 경기에는 투구 위치 데이터가 없어요.') + legend([['#2563eb', '볼'], ['#dc2626', '스트라이크(콜)'], ['#7f1d1d', '헛스윙'], ['#ca8a04', '파울'], ['#16a34a', '인플레이']]);
+    if (tab === 'zone') {
+      h += '<p class="note">' + (bp ? '내가 던진 공의 스트라이크 존 위치예요.' : '내 타석에서 상대 투수가 던진 공의 위치예요.') + '</p>';
+      return h + chartBox(Charts.zone(ch.pitches, ch.zone), '투구 위치 데이터가 없어요. (마이너리그 일부 경기장은 투구 좌표를 제공하지 않아요)') + legend([['#2563eb', '볼'], ['#dc2626', '스트라이크(콜)'], ['#7f1d1d', '헛스윙'], ['#ca8a04', '파울'], ['#16a34a', '인플레이']]);
+    }
   } else {
     h += chipRow([['all', '전체'], ['made', '성공'], ['miss', '실패'], ['2', '2점'], ['3', '3점']], cf, 'cf');
     return h + chartBox(Charts.court(ch.shots, cf), '슛 위치 데이터가 아직 없어요.') + legend([['#16a34a', '성공'], ['#dc2626', '실패']]);
@@ -469,8 +474,23 @@ function chartPanel(ch, sp, tab, info) {
 }
 function chartTabs(sp, info) {
   if (sp === 'soccer') return [['stat', '기록'], ['heat', '히트맵'], ['shot', '슈팅'], ['pass', '패스'], ['drib', '드리블'], ['def', '수비']];
-  if (sp === 'baseball') return [['stat', '기록'], ['spray', '타구 분포'], ['zone', '투구 존']];
+  if (sp === 'baseball') return isPitcher(info)
+    ? [['stat', '기록'], ['zone', '투구 존 (내 투구)'], ['spray', '피타구 분포 (맞은 타구)']]
+    : [['stat', '기록'], ['spray', '타구 분포 (내 타구)'], ['zone', '투구 존 (상대 투구)']];
   return [['stat', '기록'], ['shot', '샷차트']];
+}
+function mergeBaseballCharts(matches, level) {
+  var spray = [], pitches = [], zone = null, n = 0;
+  (matches || []).forEach(function(m) {
+    if (level && level !== 'all' && m.competition !== level) return;
+    var c = m.charts;
+    if (!c) return;
+    n += 1;
+    if (c.spray) spray = spray.concat(c.spray);
+    if (c.pitches) pitches = pitches.concat(c.pitches);
+    if (!zone && c.zone) zone = c.zone;
+  });
+  return { spray: spray, pitches: pitches.slice(-600), zone: zone, games: n };
 }
 function tabNorm(sp, t) {
   if (sp === 'basketball' && t === 'shot') return 'shot';
@@ -739,12 +759,21 @@ function tabSeason(d, info, sp) {
     if (!ss.length && !d.season) return '<div class="empty">이번 시즌 기록이 아직 없어요.</div>';
     var sv2 = S.sv && ss.indexOf(S.sv) >= 0 ? S.sv : (ss[0] || null);
     var rows2 = cr.filter(function(c) { return c.season === sv2; });
-    var lvs = uniq(rows2.map(function(c) { return c.level; }));
+    var lvs = uniq(rows2.map(function(c) { return c.level; })).sort(function(a, b) { return lvRank(a) - lvRank(b); });
     var sc2 = lvs.indexOf(S.sc) >= 0 ? S.sc : 'all';
-    var sh2 = sc2 === 'all' ? rows2 : rows2.filter(function(c) { return c.level === sc2; });
+    var sh2 = sc2 === 'all' ? rows2.slice().sort(function(a, b) { return lvRank(a.level) - lvRank(b.level); }) : rows2.filter(function(c) { return c.level === sc2; });
     h += '<div class="selrow">' + sel('sv', ss.map(function(s) { return [s, s + ' 시즌']; }), sv2, 'sv') + sel('sc', [['all', '모든 레벨']].concat(lvs.map(function(c) { return [c, c]; })), sc2, 'sc') + '</div>';
-    var useSe = sv2 && ss[0] === sv2 && sc2 === 'all' && d.season && Object.keys(d.season).length;
-    var list = useSe ? [{ level: '시즌 합계', s: d.season }] : sh2.map(function(c) { return { level: c.level + ' · ' + (c.team || ''), s: c }; });
+    var isCurS = sv2 && ss[0] === sv2;
+    var hasSe = d.season && Object.keys(d.season).length;
+    var list;
+    if (isCurS && sc2 === 'all' && lvs.length <= 1 && hasSe) {
+      list = [{ level: (info.leagueName || '올 시즌') + ' · ' + (info.team || ''), s: d.season }];
+    } else {
+      list = sh2.map(function(c) {
+        var useFull = isCurS && hasSe && c.level === info.leagueName && (!c.team || c.team === info.team);
+        return { level: (c.level || '') + ' · ' + (c.team || ''), s: useFull ? d.season : c };
+      });
+    }
     if (!list.length) h += '<div class="empty">이 시즌 기록이 없어요.</div>';
     list.forEach(function(x) {
       var se = x.s;
@@ -753,9 +782,13 @@ function tabSeason(d, info, sp) {
         : [['경기', se.gamesPlayed], ['타율(AVG)', se.avg], ['출루율(OBP)', se.obp], ['장타율(SLG)', se.slg], ['OPS', se.ops], ['타수', se.atBats], ['안타', se.hits], ['홈런', se.homeRuns], ['타점', se.rbi], ['득점', se.runs], ['도루', se.stolenBases], ['볼넷', se.baseOnBalls], ['삼진', se.strikeOuts]];
       h += kvBox(esc(x.level), rr);
     });
-    if (ss[0] === sv2) {
-      var tb = chartTabs(sp, info).slice(1), mt2 = tb.map(function(x) { return x[0]; }).indexOf(S.mt) >= 0 ? S.mt : 'spray';
-      h += '<div class="lg"><span>올 시즌 그림' + (ch.games ? ' (좌표가 있는 ' + ch.games + '경기)' : '') + '</span></div>' + chipRow(tb, mt2, 'mt') + chartPanel(ch, sp, mt2, info);
+    if (isCurS) {
+      var lvCh = sc2 === 'all' ? ch : mergeBaseballCharts(d.matches, sc2);
+      var tb = chartTabs(sp, info).slice(1);
+      var defMt = pit && lvCh.pitches && lvCh.pitches.length ? 'zone' : (pit ? 'spray' : 'spray');
+      var mt2 = tb.map(function(x) { return x[0]; }).indexOf(S.mt) >= 0 ? S.mt : defMt;
+      var chLbl = (sc2 === 'all' ? (lvs.length > 1 ? '올 시즌 전체 레벨 그림' : '올 시즌 그림') : esc(sc2) + ' 그림') + (lvCh.games ? ' (좌표 있는 ' + lvCh.games + '경기)' : '');
+      h += '<div class="lg"><span>' + chLbl + '</span></div>' + chipRow(tb, mt2, 'mt') + chartPanel(lvCh, sp, mt2, info);
     }
     return h;
   }
