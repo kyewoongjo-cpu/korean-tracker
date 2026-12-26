@@ -216,6 +216,11 @@ function viewHome() {
   return h;
 }
 
+var LG_ORDER = { mlb: 0, 'milb-11': 1, 'milb-12': 2, 'milb-13': 3, 'milb-14': 4, 'milb-16': 5, nba: 0, gl: 1 };
+var LEVEL_ORDER = { 'MLB': 0, '트리플A': 1, '더블A': 2, '하이A': 3, '싱글A': 4, '루키': 5 };
+function lgRank(k) { return LG_ORDER[k] !== undefined ? LG_ORDER[k] : 99; }
+function lvRank(lv) { return LEVEL_ORDER[lv] !== undefined ? LEVEL_ORDER[lv] : 99; }
+
 function viewSport() {
   var sp = S.sp;
   var list = players().filter(function(p) { return p.sport === sp; });
@@ -288,6 +293,7 @@ function viewSport() {
     if (!byLg[k]) { byLg[k] = { name: p.leagueName || leagueLabel(k), items: [] }; order.push(k); }
     byLg[k].items.push(p);
   });
+  order.sort(function(a, b) { return lgRank(a) - lgRank(b); });
   order.forEach(function(lk) {
     var g = byLg[lk];
     h += '<div class="lg"><span>' + esc(g.name) + '</span>';
@@ -311,6 +317,7 @@ function koreansIn(st, teamId) {
 }
 function standingsList(sp) {
   var list = (IDX.standingsList || []).filter(function(x) { return x.sport === sp; });
+  list.sort(function(a, b) { return lgRank(a.key) - lgRank(b.key); });
   if (!list.length) return '';
   var h = '<details class="sg"><summary><span><b>리그 순위표</b><small>' + list.length + '개 리그</small></span><span>▾</span></summary><div style="padding:10px">';
   list.forEach(function(x) { h += '<button class="chip" style="margin:0 6px 6px 0" onclick="go({stLg:&quot;' + esc(x.key) + '&quot;})">' + esc((x.country ? countryKo(x.country) + ' · ' : '') + x.name) + '</button>'; });
@@ -632,6 +639,7 @@ function tabCareer(d, info, sp) {
     var pit = isPitcher(info);
     h += '<p class="note">시즌 중 메이저↔마이너를 오갔다면 <b>레벨별로 나눠서</b> 보여줘요.</p>';
     groupBySeason(car).forEach(function(g) {
+      g.rows.sort(function(a, b) { return lvRank(a.level) - lvRank(b.level); });
       var lv = uniq(g.rows.map(function(c) { return c.level; })), games = 0, hr = 0, rbi = 0, so = 0;
       g.rows.forEach(function(c) { games += Number(c.gamesPlayed) || 0; hr += Number(c.homeRuns) || 0; rbi += Number(c.rbi) || 0; so += Number(c.strikeOuts) || 0; });
       h += '<details class="sg"' + (g.rows.length > 1 ? ' open' : '') + '><summary><span><b>' + esc(g.season) + '</b><small>' + esc(lv.join(' · ')) + '</small></span><span class="sgn"><b>' + games + '</b>경기 · ' + (pit ? '<b>' + so + '</b>삼진' : '<b>' + hr + '</b>홈런 · <b>' + rbi + '</b>타점') + '</span></summary>';

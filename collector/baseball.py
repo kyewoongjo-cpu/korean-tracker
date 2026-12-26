@@ -70,6 +70,38 @@ def standings(season, teams):
                                                       "updated": now(), "rows": rows})
 
 
+LEVEL_RANK = {sid: idx for idx, sid in enumerate(SPORTS)}
+
+
+def _fetch_career_all(pid, grp, pitcher, season):
+    """MLB + 마이너 모든 레벨(1, 11~14, 16) yearByYear 수집 및 중복 제거."""
+    raw = []
+    seen_keys = set()
+    for lv in SPORTS:
+        try:
+            r = j(f"people/{pid}/stats", {"stats": "yearByYear", "group": grp, "sportId": lv})
+        except Exception as e:  # noqa: BLE001
+            log("커리어 레벨 실패", pid, lv, e)
+            continue
+        for s in splits(r, "yearByYear"):
+            sp_id = (s.get("sport") or {}).get("id") or lv
+            team_name = (s.get("team") or {}).get("name")
+            key = (s.get("season"), sp_id, team_name)
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            raw.append((sp_id, s))
+    # 같은 (시즌, 레벨)에 팀별 기록이 있으면 팀 없는 합계(TOT) 줄은 중복이므로 제외
+    has_team = {(s.get("season"), sp_id) for sp_id, s in raw if (s.get("team") or {}).get("name")}
+    cleaned = [(sp_id, s) for sp_id, s in raw if (s.get("team") or {}).get("name") or (s.get("season"), sp_id) not in has_team]
+    cleaned.sort(key=lambda x: (-int(str(x[1].get("season") or 0)[:4] or 0), LEVEL_RANK.get(x[0], 99)))
+    career = [{"season": s.get("season"), "team": (s.get("team") or {}).get("name"),
+               "level": SPORTS.get(sp_id, (s.get("sport") or {}).get("abbreviation")),
+               **pick(s.get("stat", {}), pitcher)} for sp_id, s in cleaned]
+    season_levels = {sp_id for sp_id, s in cleaned if s.get("season") == str(season) and sp_id in SPORTS}
+    return career, season_levels
+
+
 def run(cfg, only=None):
     """only: 선수 번호(int) 집합을 주면 전체 로스터 스캔 없이 그 선수들만 갱신(경기 직후용)."""
     season = cfg["season"]["baseball"]
@@ -110,16 +142,13 @@ def run(cfg, only=None):
         grp = "pitching" if pitcher else "hitting"
         try:
             cur = j(f"people/{p['id']}/stats", {"stats": "season,gameLog", "group": grp, "season": season, "sportId": sid})
-            yby = j(f"people/{p['id']}/stats", {"stats": "yearByYear", "group": grp})
         except Exception as e:  # noqa: BLE001
             log("선수 기록 실패", p.get("fullName"), e)
-            cur, yby = {}, {}
+            cur = {}
         season_split = (splits(cur, "season") or [{}])[0].get("stat", {})
-        career = [{"season": s.get("season"), "team": (s.get("team") or {}).get("name"),
-                   "level": SPORTS.get((s.get("sport") or {}).get("id"), (s.get("sport") or {}).get("abbreviation")),
-                   **pick(s.get("stat", {}), pitcher)} for s in splits(yby, "yearByYear")]
+        career, yby_levels = _fetch_career_all(p["id"], grp, pitcher, season)
         # 올 시즌에 뛴 모든 레벨(메이저·마이너)의 경기를 합침
-        levels = {sid} | {(x.get("sport") or {}).get("id") for x in splits(yby, "yearByYear") if x.get("season") == str(season)}
+        levels = {sid} | yby_levels
         logs = [(sid, x) for x in splits(cur, "gameLog")]
         for lv in sorted(v for v in levels if v in SPORTS and v != sid):
             try:
