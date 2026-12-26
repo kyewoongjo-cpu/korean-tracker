@@ -111,41 +111,54 @@ def run(cfg):
                        "name": ko_name(en, pid=sid) or en, "nameEn": en, "nameKnown": bool(ko_name(en, pid=sid)),
                        "seen": now()}
             stat = {k: r.get(k) for k in ("GP", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG_PCT", "FG3_PCT", "FT_PCT")}
-            matches = []
-            try:
-                gl = playergamelogs.PlayerGameLogs(
-                    player_id_nullable=pid, season_nullable=season, league_id_nullable=lid,
-                    season_type_nullable=stype, timeout=60
-                ).get_normalized_dict()["PlayerGameLogs"]
-                gl.sort(key=lambda x: x.get("GAME_DATE") or "", reverse=True)
-                for g in gl[:10]:
-                    matches.append({"gameId": g.get("GAME_ID"), "status": "Final", "date": g.get("GAME_DATE"), "competition": summary["leagueName"], "matchup": g.get("MATCHUP"),
-                                    "win": g.get("WL") == "W", "stats": {k: g.get(k) for k in
-                                    ("MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FGM", "FGA", "FG3M", "FG3A", "PLUS_MINUS")}})
-            except Exception as e:  # noqa: BLE001
-                log("경기 기록 실패", en, e)
+            match_types = ("Regular Season", "Showcase") if lid == "20" else ("Regular Season",)
+            matches, seen_games = [], set()
+            for mt in match_types:
+                comp = f"{gname} (쇼케이스)" if mt == "Showcase" else gname
+                try:
+                    gl = playergamelogs.PlayerGameLogs(
+                        player_id_nullable=pid, season_nullable=season, league_id_nullable=lid,
+                        season_type_nullable=mt, timeout=60
+                    ).get_normalized_dict()["PlayerGameLogs"]
+                    gl.sort(key=lambda x: x.get("GAME_DATE") or "", reverse=True)
+                    for g in gl[:15]:
+                        gid = g.get("GAME_ID")
+                        if gid and gid in seen_games:
+                            continue
+                        if gid:
+                            seen_games.add(gid)
+                        matches.append({"gameId": gid, "status": "Final", "date": g.get("GAME_DATE"), "competition": comp, "matchup": g.get("MATCHUP"),
+                                        "win": g.get("WL") == "W", "stats": {k: g.get(k) for k in
+                                        ("MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FGM", "FGA", "FG3M", "FG3A", "PLUS_MINUS")}})
+                except Exception as e:  # noqa: BLE001
+                    log("경기 기록 실패", en, mt, e)
+            matches.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
             career = _fetch_career(pid, lid)
-            charts = {}
-            try:  # 슛 위치(샷차트). 함수 인자는 실행해서 확인 필요
-                from nba_api.stats.endpoints import shotchartdetail  # noqa: PLC0415
-                sc = shotchartdetail.ShotChartDetail(
-                    team_id=0, player_id=pid, season_nullable=season, season_type_all_star=stype,
-                    context_measure_simple="FGA", league_id=lid, timeout=60
-                ).get_normalized_dict()["Shot_Chart_Detail"]
-                by_game = {}
-                for x in sc:
-                    shot = {"x": x.get("LOC_X"), "y": x.get("LOC_Y"), "m": bool(x.get("SHOT_MADE_FLAG")),
-                            "t": 3 if str(x.get("SHOT_TYPE", "")).startswith("3") else 2, "g": x.get("GAME_ID")}
-                    by_game.setdefault(shot.pop("g"), []).append(shot)
+            charts, by_game = {}, {}
+            for mt in match_types:
+                try:  # 슛 위치(샷차트). G리그는 정규+쇼케이스 모두 합침
+                    from nba_api.stats.endpoints import shotchartdetail  # noqa: PLC0415
+                    sc = shotchartdetail.ShotChartDetail(
+                        team_id=0, player_id=pid, season_nullable=season, season_type_all_star=mt,
+                        context_measure_simple="FGA", league_id=lid, timeout=60
+                    ).get_normalized_dict()["Shot_Chart_Detail"]
+                    for x in sc:
+                        shot = {"x": x.get("LOC_X"), "y": x.get("LOC_Y"), "m": bool(x.get("SHOT_MADE_FLAG")),
+                                "t": 3 if str(x.get("SHOT_TYPE", "")).startswith("3") else 2, "g": x.get("GAME_ID")}
+                        by_game.setdefault(shot.pop("g"), []).append(shot)
+                except Exception as e:  # noqa: BLE001
+                    log("샷차트 실패", en, mt, e)
+            if by_game:
                 charts = {"shots": [s for lst in by_game.values() for s in lst]}
                 for m in matches:
                     if m.get("gameId") in by_game:
                         m["charts"] = {"shots": by_game[m["gameId"]]}
-            except Exception as e:  # noqa: BLE001
-                log("샷차트 실패", en, e)
             old = load(DATA / "players" / f"{sid}.json", {}) or {}
+            # 이미 받아둔 예정 경기(supplements)는 지우지 않고 유지
+            prev_up = [m for m in (old.get("matches") or []) if m.get("upcoming")]
+            all_matches = sorted(prev_up + matches, key=lambda x: str(x.get("date") or ""), reverse=True)
             save(DATA / "players" / f"{sid}.json", {"info": summary, "season": stat, "career": career or old.get("career", []),
-                                                    "matches": matches, "charts": charts or old.get("charts", {}), "news": old.get("news"), "videos": old.get("videos"),
+                                                    "matches": all_matches, "charts": charts or old.get("charts", {}), "news": old.get("news"), "videos": old.get("videos"),
                                                     "videosUpdated": old.get("videosUpdated"), "newsUpdated": old.get("newsUpdated")})
             summaries.append(summary)
             log("농구 한국 선수:", en, summary["leagueName"])

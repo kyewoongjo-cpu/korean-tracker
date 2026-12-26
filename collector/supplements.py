@@ -238,7 +238,7 @@ def apply_footballdata(board, players, can_add):
             board.patch_file(row, p["matches"])
 
 
-def nba_upcoming(schedule, team_id, now_iso=None, limit=8):
+def nba_upcoming(schedule, team_id, now_iso=None, limit=8, competition="NBA"):
     now_iso = now_iso or dt.datetime.now(dt.timezone.utc).isoformat()
     out = []
     for day in (schedule.get("leagueSchedule") or {}).get("gameDates", []):
@@ -247,7 +247,7 @@ def nba_upcoming(schedule, team_id, now_iso=None, limit=8):
             when = g.get("gameDateTimeUTC")
             if team_id in (h.get("teamId"), a.get("teamId")) and when and when > now_iso[:19]:
                 nm = lambda t: f"{t.get('teamCity', '')} {t.get('teamName', '')}".strip()  # noqa: E731
-                out.append({"date": when, "competition": "NBA", "home": nm(h), "away": nm(a), "upcoming": True, "status": "NS"})
+                out.append({"date": when, "competition": competition, "home": nm(h), "away": nm(a), "upcoming": True, "status": "NS"})
     return sorted(out, key=lambda x: x["date"])[:limit]
 
 
@@ -271,24 +271,33 @@ def soccer(cfg):
     save(CACHE / "extra_players.json", {"ids": sorted(ids), "done": bool(memo.get("done") or wiki)})
 
 
-def basketball():
+def basketball(cfg=None):
     board = Board("basketball")
-    mine = [r for r in board.rows if r.get("leagueKey") == "nba" and r.get("teamId")]
-    if not mine:
-        return
-    try:
-        from nba_api.stats.endpoints import scheduleleaguev2  # noqa: PLC0415
-        sched = scheduleleaguev2.ScheduleLeagueV2(timeout=40).get_dict()
-    except Exception as e:  # noqa: BLE001
-        log("nba_api 일정 실패, CDN 재시도", e)
-        sched = http_json(NBA_SCHEDULE, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://www.nba.com/"})
-    for r in mine:
-        board.patch_file(r, nba_upcoming(sched, r["teamId"]))
+    season = ((cfg or load(ROOT / "config" / "config.json", {}) or {}).get("season") or {}).get("basketball")
+    for lkey, lid, label in (("nba", "00", "NBA"), ("gl", "20", "G리그")):
+        mine = [r for r in board.rows if r.get("leagueKey") == lkey and r.get("teamId")]
+        if not mine:
+            continue
+        sched = None
+        try:
+            from nba_api.stats.endpoints import scheduleleaguev2  # noqa: PLC0415
+            kw = {"league_id": lid, "timeout": 40}
+            if season:
+                kw["season"] = season
+            sched = scheduleleaguev2.ScheduleLeagueV2(**kw).get_dict()
+        except Exception as e:  # noqa: BLE001
+            log(f"{label} 일정 실패", e)
+            if lkey == "nba":
+                sched = http_json(NBA_SCHEDULE, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://www.nba.com/"})
+        if not sched:
+            continue
+        for r in mine:
+            board.patch_file(r, nba_upcoming(sched, r["teamId"], competition=label))
 
 
 def run(cfg):
     errors = []
-    for name, fn in (("soccer", lambda: soccer(cfg)), ("nba_schedule", basketball)):
+    for name, fn in (("soccer", lambda: soccer(cfg)), ("nba_schedule", lambda: basketball(cfg))):
         try:
             fn()
         except Exception as e:  # noqa: BLE001
