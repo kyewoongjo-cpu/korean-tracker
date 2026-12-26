@@ -753,19 +753,27 @@ function tabSeason(d, info, sp) {
   }
 
   /* 농구 */
-  var cb = d.career || [], se3 = d.season || {};
-  var ss3 = uniq(cb.map(function(c) { return c.season; })).sort(function(a, b) { return seasonNum(b) - seasonNum(a); });
+  var cb = d.career || [], se3 = d.season || {}, sbt = d.seasonByType || {}, cbt = d.chartsByType || {};
+  var ss3 = uniq(cb.map(function(c) { return c.season; })).sort(function(a, b) {
+    var df = seasonNum(b) - seasonNum(a);
+    if (df) return df;
+    var rA = a.indexOf('쇼케이스') >= 0 ? 1 : 0, rB = b.indexOf('쇼케이스') >= 0 ? 1 : 0;
+    return rA - rB;
+  });
   var sv3 = S.sv && ss3.indexOf(S.sv) >= 0 ? S.sv : (ss3[0] || null);
-  if (ss3.length) h += '<div class="selrow">' + sel('sv', ss3.map(function(s) { return [s, s + ' 시즌']; }), sv3, 'sv') + '</div>';
+  if (ss3.length) h += '<div class="selrow">' + sel('sv', ss3.map(function(s) { return [s, s.indexOf('(') >= 0 ? s : s + ' 시즌']; }), sv3, 'sv') + '</div>';
   if (!Object.keys(se3).length && !cb.length) return '<div class="empty">이번 시즌 기록이 아직 없어요.</div>';
-  if (sv3 && sv3 !== ss3[0]) {
+  var pickedSe = (sv3 && sbt[sv3]) || (!Object.keys(sbt).length && sv3 === ss3[0] ? se3 : null);
+  if (pickedSe) {
+    var pickedCh = cbt[sv3] || ch;
+    var stTitle = sv3 ? esc(sv3) + ' 평균 기록' : '시즌 평균 기록';
+    h += kvBox(stTitle, [['출전 경기', pickedSe.GP], ['출전시간(분)', pickedSe.MIN], ['득점', pickedSe.PTS], ['리바운드', pickedSe.REB], ['어시스트', pickedSe.AST], ['스틸', pickedSe.STL], ['블록', pickedSe.BLK], ['턴오버', pickedSe.TOV], ['야투 성공률(FG%)', pct(pickedSe.FG_PCT)], ['3점 성공률(3P%)', pct(pickedSe.FG3_PCT)], ['자유투 성공률(FT%)', pct(pickedSe.FT_PCT)]]);
+    h += '<div class="lg"><span>' + (sv3 ? esc(sv3) + ' 샷차트' : '시즌 샷차트') + '</span></div>' + chartPanel(pickedCh, sp, 'shot', info);
+  } else {
     cb.filter(function(c) { return c.season === sv3; }).forEach(function(c) {
       h += kvBox(esc(c.team || ''), [['출전 경기', c.games], ['출전시간(분)', c.minutes], ['득점', c.pts], ['리바운드', c.reb], ['어시스트', c.ast]]);
     });
     h += '<p class="note">지난 시즌은 평균 득점·리바운드·어시스트만 제공돼요.</p>';
-  } else {
-    h += kvBox('시즌 평균 기록', [['출전 경기', se3.GP], ['출전시간(분)', se3.MIN], ['득점', se3.PTS], ['리바운드', se3.REB], ['어시스트', se3.AST], ['스틸', se3.STL], ['블록', se3.BLK], ['턴오버', se3.TOV], ['야투 성공률(FG%)', pct(se3.FG_PCT)], ['3점 성공률(3P%)', pct(se3.FG3_PCT)], ['자유투 성공률(FT%)', pct(se3.FT_PCT)]]);
-    h += '<div class="lg"><span>시즌 샷차트</span></div>' + chartPanel(ch, sp, 'shot', info);
   }
   return h;
 }

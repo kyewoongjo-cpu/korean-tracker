@@ -18,12 +18,13 @@ def _fetch_career(pid, lid):
         car = playercareerstats.PlayerCareerStats(
             player_id=pid, league_id_nullable=lid, timeout=60
         ).get_normalized_dict()
-        for key, label in (("SeasonTotalsShowcaseSeason", "쇼케이스"), ("SeasonTotalsRegularSeason", "정규")):
+        for key, label in (("SeasonTotalsRegularSeason", "정규"), ("SeasonTotalsShowcaseSeason", "쇼케이스")):
             for r in car.get(key) or []:
                 gp = r.get("GP") or 0
                 out.append({
-                    "season": f"{r.get('SEASON_ID') or ''}" + (f" ({label})" if label == "쇼케이스" else ""),
+                    "season": f"{r.get('SEASON_ID') or ''}" + (f" ({label})" if lid == "20" else ""),
                     "team": r.get("TEAM_ABBREVIATION"),
+                    "stage": label if lid == "20" else "정규",
                     "games": gp,
                     "minutes": round(r["MIN"] / gp, 1) if gp and r.get("MIN") is not None else None,
                     "pts": round(r["PTS"] / gp, 1) if gp and r.get("PTS") is not None else None,
@@ -32,7 +33,7 @@ def _fetch_career(pid, lid):
                 })
     except Exception as e:  # noqa: BLE001
         log("커리어 실패", pid, e)
-    return sorted(out, key=lambda x: x["season"], reverse=True)
+    return sorted(out, key=lambda x: (x["season"][:7], 0 if x.get("stage") == "정규" else 1), reverse=True)
 
 
 def run(cfg):
@@ -52,6 +53,7 @@ def run(cfg):
     for lid, (gkey, gname) in LEAGUES.items():
         stype = "Regular Season"
         rows = None
+        rows_by_type = {}
         for cand_type in (("Regular Season", "Showcase") if lid == "20" else ("Regular Season",)):
             try:
                 all_rows = leaguedashplayerstats.LeagueDashPlayerStats(
@@ -59,10 +61,11 @@ def run(cfg):
                     per_mode_detailed="PerGame", timeout=60
                 ).get_normalized_dict()["LeagueDashPlayerStats"]
                 if all_rows:
-                    stype = cand_type
-                    rows = all_rows
+                    rows_by_type[cand_type] = all_rows
+                    if rows is None:
+                        stype = cand_type
+                        rows = all_rows
                     any_ok = True
-                    break
             except Exception as e:  # noqa: BLE001
                 log("농구 선수 목록 실패", gname, cand_type, e)
         if rows is None:
@@ -110,7 +113,14 @@ def run(cfg):
                        "photo": f"https://cdn.nba.com/headshots/nba/latest/1040x760/{pid}.png" if gkey == "nba" else None,
                        "name": ko_name(en, pid=sid) or en, "nameEn": en, "nameKnown": bool(ko_name(en, pid=sid)),
                        "seen": now()}
-            stat = {k: r.get(k) for k in ("GP", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG_PCT", "FG3_PCT", "FT_PCT")}
+            stat_keys = ("GP", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG_PCT", "FG3_PCT", "FT_PCT")
+            stat = {k: r.get(k) for k in stat_keys}
+            season_by_type = {}
+            for mt, mt_rows in rows_by_type.items():
+                found_r = next((x for x in mt_rows if str(x["PLAYER_ID"]) == pid), None)
+                if found_r:
+                    lbl = f"{season} (쇼케이스)" if mt == "Showcase" else (f"{season} (정규)" if lid == "20" else season)
+                    season_by_type[lbl] = {k: found_r.get(k) for k in stat_keys}
             match_types = ("Regular Season", "Showcase") if lid == "20" else ("Regular Season",)
             matches, seen_games = [], set()
             for mt in match_types:
@@ -134,18 +144,24 @@ def run(cfg):
                     log("경기 기록 실패", en, mt, e)
             matches.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
             career = _fetch_career(pid, lid)
-            charts, by_game = {}, {}
+            charts, by_game, charts_by_type = {}, {}, {}
             for mt in match_types:
-                try:  # 슛 위치(샷차트). G리그는 정규+쇼케이스 모두 합침
+                try:  # 슛 위치(샷차트). G리그는 정규+쇼케이스 각각 저장 후 합침
                     from nba_api.stats.endpoints import shotchartdetail  # noqa: PLC0415
                     sc = shotchartdetail.ShotChartDetail(
                         team_id=0, player_id=pid, season_nullable=season, season_type_all_star=mt,
                         context_measure_simple="FGA", league_id=lid, timeout=60
                     ).get_normalized_dict()["Shot_Chart_Detail"]
+                    mt_shots = []
                     for x in sc:
                         shot = {"x": x.get("LOC_X"), "y": x.get("LOC_Y"), "m": bool(x.get("SHOT_MADE_FLAG")),
                                 "t": 3 if str(x.get("SHOT_TYPE", "")).startswith("3") else 2, "g": x.get("GAME_ID")}
-                        by_game.setdefault(shot.pop("g"), []).append(shot)
+                        gid = shot.pop("g")
+                        by_game.setdefault(gid, []).append(shot)
+                        mt_shots.append(shot)
+                    if mt_shots:
+                        lbl = f"{season} (쇼케이스)" if mt == "Showcase" else (f"{season} (정규)" if lid == "20" else season)
+                        charts_by_type[lbl] = {"shots": mt_shots}
                 except Exception as e:  # noqa: BLE001
                     log("샷차트 실패", en, mt, e)
             if by_game:
@@ -157,8 +173,11 @@ def run(cfg):
             # 이미 받아둔 예정 경기(supplements)는 지우지 않고 유지
             prev_up = [m for m in (old.get("matches") or []) if m.get("upcoming")]
             all_matches = sorted(prev_up + matches, key=lambda x: str(x.get("date") or ""), reverse=True)
-            save(DATA / "players" / f"{sid}.json", {"info": summary, "season": stat, "career": career or old.get("career", []),
-                                                    "matches": all_matches, "charts": charts or old.get("charts", {}), "news": old.get("news"), "videos": old.get("videos"),
+            save(DATA / "players" / f"{sid}.json", {"info": summary, "season": stat, "seasonByType": season_by_type,
+                                                    "career": career or old.get("career", []),
+                                                    "matches": all_matches, "charts": charts or old.get("charts", {}),
+                                                    "chartsByType": charts_by_type or old.get("chartsByType", {}),
+                                                    "news": old.get("news"), "videos": old.get("videos"),
                                                     "videosUpdated": old.get("videosUpdated"), "newsUpdated": old.get("newsUpdated")})
             summaries.append(summary)
             log("농구 한국 선수:", en, summary["leagueName"])
