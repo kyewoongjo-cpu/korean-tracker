@@ -90,7 +90,7 @@ function ensureStandings(lgKey) {
     .catch(function() { SCACHE[lgKey] = { _err: true }; return SCACHE[lgKey]; });
 }
 
-var S0 = { sp: null, grp: null, country: null, stLg: null, pl: null, tab: 0, m: null, nw: 0, ms: 'done', ct: 'club', sv: null, sc: 'all', mt: 'stat', cf: 'all', mc: 'all', d: 0 };
+var S0 = { sp: null, grp: null, country: null, stLg: null, pl: null, tab: 0, m: null, nw: 0, ms: 'done', ct: 'club', sv: null, sc: 'all', mt: 'stat', cf: 'all', mc: 'all', view: null, liveSp: 'all', favSp: 'all', d: 0 };
 var S = JSON.parse(JSON.stringify(S0));
 var LASTKEY = '';
 
@@ -123,7 +123,8 @@ function back() {
   else if (S.pl) { S.pl = null; resetSub(); }
   else if (S.country) S.country = null;
   else if (S.grp) S.grp = null;
-  else S.sp = null;
+  else if (S.sp) S.sp = null;
+  else if (S.view) S.view = null;
   try { history.replaceState(copyState(), ''); } catch (e) { /* 무시 */ }
   refresh();
 }
@@ -168,7 +169,7 @@ function render(html) { document.getElementById('app').innerHTML = html; Photos.
 
 function draw() {
   if (!IDX) return;
-  var key = [S.sp, S.grp, S.country, S.stLg, S.pl, S.m, S.tab, S.mt].join('|');
+  var key = [S.sp, S.grp, S.country, S.stLg, S.pl, S.m, S.tab, S.mt, S.view, S.liveSp, S.favSp].join('|');
   if (key !== LASTKEY) { window.scrollTo(0, 0); LASTKEY = key; }
   var h;
   if (S.m !== null) h = viewMatch();
@@ -178,6 +179,8 @@ function draw() {
     h = viewSport();
     if (!S.grp && !S.country) h = h.replace('<div class="pad">', '<div class="pad">' + transferBox(S.sp) + standingsList(S.sp));
   }
+  else if (S.view === 'live' && typeof viewLive === 'function') h = viewLive();
+  else if (S.view === 'fav' && typeof viewFav === 'function') h = viewFav();
   else h = viewHome();
   render(h);
 }
