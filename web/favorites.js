@@ -31,6 +31,12 @@
       '<button type="button" class="lg-btn" aria-label="즐겨찾기 해제" onclick="toggleFav(&quot;' + esc(p.id) + '&quot;)">★</button>' +
       '</div>';
   }
+  function addPlayerCard() {
+    var repo = IDX.repo && /^[\w.-]+\/[\w.-]+$/.test(IDX.repo) ? IDX.repo : null;
+    if (!repo) return '';
+    return '<div class="lg" style="margin-top:18px"><span>선수 관리</span></div>' +
+      '<a class="card" target="_blank" rel="noopener" href="https://github.com/' + repo + '/actions/workflows/add-player.yml"><span>＋ 원하는 선수 추가<small>GitHub 에서 Run workflow → 종목·이름 입력</small></span><span>↗</span></a>';
+  }
   window.viewFav = function () {
     var sp = S.favSp || 'all';
     var list = favs().map(function (id) { return playerSum(id); }).filter(Boolean);
@@ -43,7 +49,7 @@
     });
     h += '</div>';
     if (!list.length) {
-      return h + '<div class="empty">아직 즐겨찾기한 선수가 없어요.<br>선수 화면 오른쪽 위의 ☆를 누르면 여기에 모여요.</div></div>';
+      return h + '<div class="empty">아직 즐겨찾기한 선수가 없어요.<br>선수 화면 오른쪽 위의 ☆를 누르면 여기에 모여요.</div>' + addPlayerCard() + '</div>';
     }
     var targets = sp === 'all' ? ORDER : [sp];
     var shown = 0;
@@ -57,14 +63,11 @@
     if (!shown) {
       h += '<div class="empty">' + LABEL[sp] + '에 즐겨찾기한 선수가 없어요.</div>';
     }
-    return h + '</div>';
+    return h + addPlayerCard() + '</div>';
   };
   function box() {
     var list = favs().map(function (id) { return playerSum(id); }).filter(Boolean);
-    var h = '<button class="card" style="margin-top:14px" onclick="openFav()"><span><b>★ 즐겨찾기</b><small>축구 · 야구 · 농구별로 모아보기</small></span><span style="color:var(--sub)">' + list.length + '명 ›</span></button>';
-    var repo = IDX.repo && /^[\w.-]+\/[\w.-]+$/.test(IDX.repo) ? IDX.repo : null;
-    if (repo) h += '<a class="card" target="_blank" rel="noopener" href="https://github.com/' + repo + '/actions/workflows/add-player.yml"><span>＋ 원하는 선수 추가<small>GitHub 에서 Run workflow → 종목·이름 입력</small></span><span>↗</span></a>';
-    return h;
+    return '<button class="card" style="margin-top:14px" onclick="openFav()"><span><b>★ 즐겨찾기</b><small>축구 · 야구 · 농구별로 모아보기</small></span><span style="color:var(--sub)">' + list.length + '명 ›</span></button>';
   }
   var _home = viewHome;
   viewHome = function () {
