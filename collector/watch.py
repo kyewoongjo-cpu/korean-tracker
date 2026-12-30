@@ -29,7 +29,7 @@ def finished_baseball(sched, players, done):
     return ids, games
 
 
-HOURS = {"soccer": 2.25, "baseball": 3.5, "basketball": 2.75}  # 경기 시작 후 끝났다고 볼 시간
+HOURS = {"soccer": 2.0, "baseball": 3.0, "basketball": 2.0}  # 경기 시작 후 끝났다고 볼 시간
 
 
 def due_games(players, done, at=None, loader=None):
@@ -68,7 +68,7 @@ def main():
             supplements.soccer(cfg)
         if "basketball" in sports:
             basketball.run(cfg)
-            supplements.basketball()
+            supplements.basketball(cfg)
         if "baseball" in sports:
             baseball.run(cfg, only={int(d[1][1:]) for d in due if d[0] == "baseball" and d[1].startswith("b")})
         if due:

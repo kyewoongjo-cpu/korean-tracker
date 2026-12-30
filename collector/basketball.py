@@ -30,6 +30,9 @@ def _fetch_career(pid, lid):
                     "pts": round(r["PTS"] / gp, 1) if gp and r.get("PTS") is not None else None,
                     "reb": round(r["REB"] / gp, 1) if gp and r.get("REB") is not None else None,
                     "ast": round(r["AST"] / gp, 1) if gp and r.get("AST") is not None else None,
+                    "fgm": r.get("FGM"), "fga": r.get("FGA"), "fgPct": r.get("FG_PCT"),
+                    "fg3m": r.get("FG3M"), "fg3a": r.get("FG3A"), "fg3Pct": r.get("FG3_PCT"),
+                    "ftm": r.get("FTM"), "fta": r.get("FTA"), "ftPct": r.get("FT_PCT"),
                 })
     except Exception as e:  # noqa: BLE001
         log("커리어 실패", pid, e)
@@ -110,7 +113,8 @@ def run(cfg):
                        "leagueName": f"{gname} (쇼케이스)" if stype == "Showcase" else gname,
                        "team": tname, "teamId": r.get("TEAM_ID"),
                        "pos": c.get("pos"), "number": c.get("number"), "height": c.get("height"), "age": r.get("AGE"),
-                       "photo": f"https://cdn.nba.com/headshots/nba/latest/1040x760/{pid}.png" if gkey == "nba" else None,
+                       "photo": (f"https://cdn.nba.com/headshots/nba/latest/1040x760/{pid}.png" if gkey == "nba"
+                                 else f"https://ak-static.cms.nba.com/wp-content/uploads/headshots/gleague/1040x760/{pid}.png"),
                        "name": ko_name(en, pid=sid) or en, "nameEn": en, "nameKnown": bool(ko_name(en, pid=sid)),
                        "seen": now()}
             stat_keys = ("GP", "MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG_PCT", "FG3_PCT", "FT_PCT")
@@ -144,6 +148,18 @@ def run(cfg):
                     log("경기 기록 실패", en, mt, e)
             matches.sort(key=lambda x: str(x.get("date") or ""), reverse=True)
             career = _fetch_career(pid, lid)
+            # 시즌별 성공/시도 개수(FGM/FGA, FG3M/FG3A, FTM/FTA)를 커리어(Totals)에서 채움
+            for c_row in career:
+                lbl = c_row["season"]
+                if lbl in season_by_type:
+                    for src_k, dst_k in (("fgm", "FGM"), ("fga", "FGA"), ("fg3m", "FG3M"), ("fg3a", "FG3A"), ("ftm", "FTM"), ("fta", "FTA")):
+                        if c_row.get(src_k) is not None:
+                            season_by_type[lbl][dst_k] = c_row[src_k]
+                cur_lbl = f"{season} (쇼케이스)" if stype == "Showcase" else (f"{season} (정규)" if lid == "20" else season)
+                if lbl == cur_lbl:
+                    for src_k, dst_k in (("fgm", "FGM"), ("fga", "FGA"), ("fg3m", "FG3M"), ("fg3a", "FG3A"), ("ftm", "FTM"), ("fta", "FTA")):
+                        if c_row.get(src_k) is not None:
+                            stat[dst_k] = c_row[src_k]
             charts, by_game, charts_by_type = {}, {}, {}
             for mt in match_types:
                 try:  # 슛 위치(샷차트). G리그는 정규+쇼케이스 각각 저장 후 합침
@@ -189,9 +205,12 @@ def run(cfg):
                 {"rank": s.get("PlayoffRank"), "teamId": s["TeamID"], "team": f"{s.get('TeamCity', '')} {s.get('TeamName', '')}".strip(),
                  "played": (s.get("WINS") or 0) + (s.get("LOSSES") or 0), "win": s.get("WINS"), "lose": s.get("LOSSES"),
                  "pct": s.get("WinPCT"), "gb": s.get("ConferenceGamesBack"),
-                 "group": "G리그 전체" if (gkey == "gl" and stype == "Showcase") else s.get("Conference")} for s in st]})
+                 "group": "G리그 전체" if (gkey == "gl" and stype == "Showcase") else s.get("Conference"),
+                 "division": s.get("Division")} for s in st]})
         except Exception as e:  # noqa: BLE001
             log("농구 순위 실패", gname, e)
     save(CACHE / "nba_countries.json", countries)
     if any_ok:
         save(DATA / "_summary_basketball.json", summaries)
+    else:
+        raise RuntimeError("stats.nba.com 응답 없음 (클라우드 IP 차단 또는 일시 장애)")

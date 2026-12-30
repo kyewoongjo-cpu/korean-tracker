@@ -17,15 +17,15 @@ def clean(s):
     return html.unescape(re.sub(r"<[^>]+>", "", s or "")).strip()
 
 
-def naver_news(query, n=8):
+def naver_news(query, n=25):
     """한국 뉴스. 네이버 키가 있으면 네이버(NAVER API HUB 우선, 없으면 옛 개발자센터 키), 없으면 None."""
     hub_id, hub_key = os.environ.get("NCP_APIGW_API_KEY_ID"), os.environ.get("NCP_APIGW_API_KEY")
     cid, sec = os.environ.get("NAVER_CLIENT_ID"), os.environ.get("NAVER_CLIENT_SECRET")
     if hub_id and hub_key:  # 신규 가입자용 NAVER API HUB (응답 형식은 실제 호출로 확인 필요)
-        j = http_json("https://naverapihub.apigw.ntruss.com/search/v1/news", {"query": query, "display": n},
+        j = http_json("https://naverapihub.apigw.ntruss.com/search/v1/news", {"query": query, "display": min(100, n)},
                       headers={"X-NCP-APIGW-API-KEY-ID": hub_id, "X-NCP-APIGW-API-KEY": hub_key})
     elif cid and sec:  # 2026-07-31 이전에 발급받은 기존 개발자센터 키
-        j = http_json("https://openapi.naver.com/v1/search/news.json", {"query": query, "display": n, "sort": "date"},
+        j = http_json("https://openapi.naver.com/v1/search/news.json", {"query": query, "display": min(100, n), "sort": "date"},
                       headers={"X-Naver-Client-Id": cid, "X-Naver-Client-Secret": sec})
     else:
         return None
@@ -33,7 +33,7 @@ def naver_news(query, n=8):
              "date": i.get("pubDate"), "source": "네이버"} for i in j.get("items", [])]
 
 
-def google_news(query, lang, n=8):
+def google_news(query, lang, n=20):
     import time  # noqa: PLC0415
 
     hl, gl, ceid = lang
@@ -136,11 +136,74 @@ def youtube(query, n=25):
              "date": i["snippet"]["publishedAt"]} for i in j.get("items", [])]
 
 
-def official_only(videos, s, extra_channels=(), limit=4):
-    out = [dict(v, official=True) for v in videos
-           if is_official(v.get("channel"), s.get("team"), extra_channels)
-           and relevant(v.get("title"), s.get("nameEn"), s.get("name") if s.get("nameKnown") else None, s.get("team"))]
-    return sorted(out, key=lambda v: v.get("date") or "", reverse=True)[:limit]
+SPORT_KW = {
+    "soccer": ["축구", "골", "어시스트", "도움", "선발", "출전", "교체", "이적", "임대", "감독", "프리미어리그", "라리가", "분데스리가", "세리에", "리그앙", "챔피언십", "챔스", "유로파", "MLS", "EPL", "포르투갈", "네덜란드", "벨기에", "덴마크", "튀르키예", "슈퍼리그", "스코틀랜드", "세르비아", "대표팀", "손흥민", "이강인", "김민재", "황희찬", "설영우", "배준호", "양민혁", "조규성", "FC", "유나이티드", "시티"],
+    "baseball": ["야구", "MLB", "메이저리그", "마이너", "트리플A", "더블A", "싱글A", "홈런", "안타", "타점", "타율", "OPS", "투수", "타자", "선발", "등판", "삼진", "볼넷", "도루", "트레이드", "FA", "부상자", "콜업", "강등", "스프링캠프", "자이언츠", "다저스", "파드리스", "타이거즈", "브레이브스", "파이리츠", "블루제이스", "말린스", "필리스", "브루어스", "레인저스"],
+    "basketball": ["농구", "NBA", "G리그", "득점", "리바운드", "어시스트", "3점", "야투", "블록", "스틸", "더블더블", "덩크", "코트", "출전", "투웨이", "10일 계약", "트레이드", "드래프트", "리믹스", "대표팀", "가드", "포워드", "센터"],
+}
+NOISE_NEWS = ["스키", "스노보드", "피겨", "쇼트트랙", "골프", "LPGA", "PGA", "배구", "V리그", "탁구", "배드민턴", "테니스", "당구", "바둑", "체스", "롤드컵", "LCK", "e스포츠", "스타크래프트", "주가", "코스피", "코스닥", "부동산", "아파트", "분양", "날씨", "사주", "운세", "맛집", "드라마", "예능", "영화", "아이돌", "컴백", "대선", "국회", "검찰", "경찰", "구속", "재판", "교통사고", "화재", "지진", "태풍", "날씨", "부고", "결혼식", "청약", "로또", "코인", "비트코인"]
+VIDEO_NOISE = ["#shorts", "shorts", "fc24", "fc25", "fc26", "fifa", "피파", "efootball", "pes", "nba 2k", "2k25", "2k26", "mlb the show", "the show", "컴투스", "이사만루", "마구마구", "게임", "먹방", "직캠", "커버", "ai ", "노래", "뮤비", "mv", "티저", "예능", "몰카", "reaction", "리액션"]
+VIDEO_PLAY_KW = ["highlight", "하이라이트", "goal", "goals", "골", "득점", "홈런", "homer", "home run", "안타", "hit", "삼진", "strikeout", "어시", "assist", "도움", "활약", "스페셜", "모음", "pts", "points", "3pt", "3-point", "dunk", "block", "save", "play", "recap", "full game", "all touches", "vs"]
+
+
+def filter_kr_news(items, s, limit=25):
+    """한국 뉴스 중 선수 이름이 실제로 포함되고 해당 종목과 관련된 기사만 남김."""
+    sp = s.get("sport")
+    name_ko = (s.get("name") or "").strip() if s.get("nameKnown") else ""
+    name_en = (s.get("nameEn") or "").strip()
+    team = (s.get("team") or "").strip()
+    kws = SPORT_KW.get(sp, [])
+    # 다른 종목/비관련 키워드(해당 선수 종목 키워드에 포함된 것은 제외)
+    my_set = {k.lower() for k in kws}
+    bad = [w for w in NOISE_NEWS if w.lower() not in my_set]
+    title_hits, body_hits = [], []
+    for it in items or []:
+        title = str(it.get("title") or "")
+        summary = str(it.get("summary") or "")
+        blob = (title + " " + summary).lower()
+        t_low = title.lower()
+        in_title = (bool(name_ko) and name_ko in title) or (bool(name_en) and name_en.lower() in t_low)
+        in_sum = (bool(name_ko) and name_ko in summary) or (bool(name_en) and name_en.lower() in summary.lower())
+        if not in_title and not in_sum:
+            continue
+        has_sport = any(k.lower() in blob for k in kws) or (bool(team) and len(team) >= 2 and team.lower() in blob)
+        has_bad_title = any(w.lower() in t_low for w in bad)
+        if has_bad_title and not any(k.lower() in t_low for k in kws):
+            continue
+        if in_title:
+            title_hits.append(it)
+        elif has_sport:
+            body_hits.append(it)
+    # 제목에 선수 이름이 직접 들어간 기사를 우선 사용 (충분하면 무관 기사 혼입 방지)
+    picked = title_hits if len(title_hits) >= 3 else (title_hits + body_hits)
+    return picked[:limit]
+
+
+def official_only(videos, s, extra_channels=(), limit=8):
+    """공식 채널 영상 우선 + 정확도가 검증된 일반 하이라이트 영상도 포함."""
+    off, extra = [], []
+    name_en = s.get("nameEn")
+    name_ko = s.get("name") if s.get("nameKnown") else None
+    team = s.get("team")
+    for v in videos or []:
+        title = str(v.get("title") or "")
+        t_low = title.lower()
+        if any(w in t_low for w in VIDEO_NOISE):
+            continue
+        if not relevant(title, name_en, name_ko, team):
+            continue
+        is_off = is_official(v.get("channel"), team, extra_channels)
+        if is_off:
+            off.append(dict(v, official=True))
+        else:
+            # 비공식 채널은 제목에 선수 이름 + 경기/하이라이트 키워드가 함께 있어야 인정
+            has_name = (bool(name_ko) and name_ko in title) or (bool(name_en) and all(p in t_low for p in re.split(r"\s+", name_en.lower()) if p))
+            has_play = any(k in t_low for k in VIDEO_PLAY_KW)
+            if has_name and has_play:
+                extra.append(dict(v, official=False))
+    off.sort(key=lambda v: v.get("date") or "", reverse=True)
+    extra.sort(key=lambda v: v.get("date") or "", reverse=True)
+    return (off + extra)[:limit]
 
 
 def run(cfg):
@@ -161,15 +224,16 @@ def run(cfg):
         news_ok = True
         try:
             kq = s["name"] if s.get("nameKnown") else s["nameEn"]
-            kr = naver_news(kq)
-            if kr is None:  # 네이버 키가 없으면 Google 뉴스(한국어판)로 대체 - 키 필요 없음
-                kr = google_news(kq, ("ko", "KR", "KR:ko"))
+            raw_kr = naver_news(kq, n=40)
+            if raw_kr is None:  # 네이버 키가 없으면 Google 뉴스(한국어판)로 대체 - 키 필요 없음
+                raw_kr = google_news(kq, ("ko", "KR", "KR:ko"), n=25)
+            kr = filter_kr_news(raw_kr, s, limit=25)
         except Exception as e:  # noqa: BLE001
             news_ok = False
             log("한국 뉴스 실패", s["nameEn"], e)
         try:
             lang = langs.get(s.get("country"), default)
-            local = google_news(f"{s['nameEn']} {s.get('team') or ''}".strip(), lang)
+            local = google_news(f"{s['nameEn']} {s.get('team') or ''}".strip(), lang, n=20)
             tr = translate([x["title"] for x in local]) if lang[0] != "ko" else [None] * len(local)
             for x, t in zip(local, tr):
                 x["titleKo"] = t
@@ -183,9 +247,9 @@ def run(cfg):
         try:
             stale = any("official" not in v for v in (d.get("videos") or []))  # 예전 방식 영상은 다시 받음
             if stale or age_hours(d.get("videosUpdated")) >= cfg.get("video_refresh_hours", 24):
-                v = youtube(f"{s['nameEn']} {s.get('team') or ''} highlights")
+                v = youtube(f"{s['nameEn']} {s.get('team') or ''} highlights", n=25)
                 if v is not None:
-                    d["videos"] = official_only(v, s, cfg.get("official_channels", []))
+                    d["videos"] = official_only(v, s, cfg.get("official_channels", []), limit=8)
                     d["videosUpdated"] = now()
         except Exception as e:  # noqa: BLE001
             log("영상 실패", s["nameEn"], e)

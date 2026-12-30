@@ -101,12 +101,20 @@ var Charts = (function () {
   }
 
   // ---------- 야구 ----------
-  var HIT_COL = function (e) {
+  function sprayKind(e) {
     e = String(e || '');
-    if (/home run/i.test(e)) return '#dc2626';
-    if (/^(single|double|triple)$/i.test(e)) return '#16a34a';
-    if (/out|double play|forceout|fielder|sac|error/i.test(e)) return '#9ca3af';
-    return '#2563eb';
+    if (/home run/i.test(e)) return 'hr';
+    if (/^(single|double|triple)$/i.test(e)) return 'hit';
+    if (/\bDP\b|triple play/i.test(e)) return 'dp';
+    if (/out|double play|forceout|fielder|sac|error/i.test(e)) return 'out';
+    return 'dp';
+  }
+  var HIT_COL = function (e) {
+    var k = sprayKind(e);
+    if (k === 'hr') return '#dc2626';
+    if (k === 'hit') return '#16a34a';
+    if (k === 'out') return '#9ca3af';
+    return '#2563eb'; // 병살타(Grounded Into DP) / 삼중살(Triple Play) 등
   };
   function spray(list, filter) {
     var a = (list || []).filter(function (h) { return num(h.x) && num(h.y); });
@@ -118,16 +126,23 @@ var Charts = (function () {
     a.forEach(function (h) {
       var e = h.e || '';
       if (filter && filter !== 'all') {
-        var k = /home run/i.test(e) ? 'hr' : /^(single|double|triple)$/i.test(e) ? 'hit' : 'out';
-        if (k !== filter) return;
+        if (sprayKind(e) !== filter) return;
       }
       out += '<circle cx="' + r1(h.x) + '" cy="' + r1(h.y) + '" r="4.2" fill="' + HIT_COL(e) + '" fill-opacity=".8" stroke="#fff" stroke-width=".8"/>';
     });
     return out + '</svg>';
   }
 
+  function pitchKind(code) {
+    if (code === 'B' || code === '*B') return 'ball';
+    if (code === 'C') return 'called';
+    if (code === 'S' || code === 'W' || code === 'M' || code === 'T' || code === 'L') return 'swing';
+    if (code === 'F') return 'foul';
+    if (code === 'X' || code === 'D' || code === 'E') return 'inplay';
+    return 'other';
+  }
   var PITCH_COL = { B: '#2563eb', C: '#dc2626', S: '#7f1d1d', F: '#ca8a04', X: '#16a34a', D: '#16a34a', E: '#16a34a' };
-  function zone(list, z) {
+  function zone(list, z, filter) {
     var a = (list || []).filter(function (p) { return num(p.x) && num(p.z); });
     if (!a.length) return null;
     var top = (z && num(z.top)) ? z.top : 3.5, bot = (z && num(z.bot)) ? z.bot : 1.5, hw = 0.83;
@@ -139,6 +154,7 @@ var Charts = (function () {
         '<line x1="' + (-hw) + '" y1="' + r1(Yz(top) + h * i / 3) + '" x2="' + hw + '" y2="' + r1(Yz(top) + h * i / 3) + '" stroke="#d1d5db" stroke-width=".02"/>';
     });
     a.forEach(function (p) {
+      if (filter && filter !== 'all' && pitchKind(p.c) !== filter) return;
       out += '<circle cx="' + r1(p.x) + '" cy="' + Yz(p.z) + '" r=".1" fill="' + (PITCH_COL[p.c] || '#6b7280') + '" fill-opacity=".8" stroke="#fff" stroke-width=".02"/>';
     });
     return out + '</svg>';
@@ -162,6 +178,6 @@ var Charts = (function () {
     return out + '</svg>';
   }
 
-  return { heat: heat, shots: shots, passes: passes, dots: dots, spray: spray, zone: zone, court: court };
+  return { heat: heat, shots: shots, passes: passes, dots: dots, spray: spray, zone: zone, court: court, pitchKind: pitchKind };
 })();
 if (typeof module !== 'undefined') module.exports = Charts;

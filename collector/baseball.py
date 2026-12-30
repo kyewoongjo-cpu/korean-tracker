@@ -46,6 +46,16 @@ def pick(stat, pitcher):
 
 
 def standings(season, teams):
+    div_names = {}
+    try:
+        for d in j("divisions").get("divisions", []):
+            div_names[d["id"]] = d.get("name") or d.get("nameShort")
+    except Exception:  # noqa: BLE001
+        pass
+    div_ko = {
+        "American League East": "아메리칸 동부", "American League Central": "아메리칸 중부", "American League West": "아메리칸 서부",
+        "National League East": "내셔널 동부", "National League Central": "내셔널 중부", "National League West": "내셔널 서부",
+    }
     by_sport = {}
     for t in teams:
         by_sport.setdefault(t["sport"]["id"], {})[t["league"]["id"]] = t["league"].get("name")
@@ -58,12 +68,18 @@ def standings(season, teams):
                 log("순위 실패", sid, lid, e)
                 continue
             for rec in res.get("records", []):
+                did = (rec.get("division") or {}).get("id")
+                dname = div_names.get(did) or (rec.get("division") or {}).get("name")
+                dlabel = div_ko.get(dname, dname) if dname else lname
                 for tr in rec.get("teamRecords", []):
-                    rk = tr.get("leagueRank") or tr.get("divisionRank") or "0"
-                    rows.append({"rank": int(rk), "divisionRank": tr.get("divisionRank"), "teamId": tr["team"]["id"],
-                                 "team": tr["team"]["name"], "played": tr.get("gamesPlayed"), "win": tr.get("wins"),
+                    lrk = tr.get("leagueRank") or tr.get("divisionRank") or "0"
+                    drk = tr.get("divisionRank")
+                    rows.append({"rank": int(lrk), "leagueRank": int(lrk),
+                                 "divisionRank": int(drk) if drk and str(drk).isdigit() else drk,
+                                 "teamId": tr["team"]["id"], "team": tr["team"]["name"],
+                                 "played": tr.get("gamesPlayed"), "win": tr.get("wins"),
                                  "lose": tr.get("losses"), "pct": tr.get("winningPercentage"),
-                                 "gb": tr.get("gamesBack"), "group": lname})
+                                 "gb": tr.get("gamesBack"), "group": lname, "division": dlabel})
         if rows:
             key = "mlb" if sid == 1 else f"milb-{sid}"
             save(DATA / "standings" / f"{key}.json", {"league": {"key": key, "name": SPORTS.get(sid, str(sid))},

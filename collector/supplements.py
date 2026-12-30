@@ -18,15 +18,58 @@ FD_COMPS = {"PL": ("Premier League", "England"), "ELC": ("Championship", "Englan
 NBA_SCHEDULE = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2.json"
 
 PICK = "wdt:P106 wd:%s; wdt:P27 wd:Q884;"
-SPARQL = """SELECT ?p ?pKo ?pEn ?club ?clubKo ?clubEn ?leagueEn ?countryEn ?start ?end ?howEn WHERE {
+SPARQL = """SELECT ?p ?pKo ?pEn ?birth ?height ?posEn ?img ?club ?clubKo ?clubEn ?leagueEn ?countryEn ?start ?end ?howEn WHERE {
  ?p wdt:P106 wd:%s; wdt:P27 wd:Q884; wdt:P569 ?birth; p:P54 ?st. FILTER(YEAR(?birth) >= 1983)
+ FILTER NOT EXISTS { ?p wdt:P21 wd:Q6581072 }
  ?st ps:P54 ?club; pq:P580 ?start. OPTIONAL { ?st pq:P582 ?end }
  OPTIONAL { ?st pq:P1642 ?how . ?how rdfs:label ?howEn FILTER(lang(?howEn)="en") }
  ?club wdt:P17 ?c . ?c rdfs:label ?countryEn FILTER(lang(?countryEn)="en")
  OPTIONAL { ?club wdt:P118 ?l . ?l rdfs:label ?leagueEn FILTER(lang(?leagueEn)="en") }
+ OPTIONAL { ?p wdt:P2048 ?height }
+ OPTIONAL { ?p wdt:P413 ?pos . ?pos rdfs:label ?posEn FILTER(lang(?posEn)="en") }
+ OPTIONAL { ?p wdt:P18 ?img }
  OPTIONAL { ?p rdfs:label ?pKo FILTER(lang(?pKo)="ko") } OPTIONAL { ?p rdfs:label ?pEn FILTER(lang(?pEn)="en") }
  OPTIONAL { ?club rdfs:label ?clubKo FILTER(lang(?clubKo)="ko") } OPTIONAL { ?club rdfs:label ?clubEn FILTER(lang(?clubEn)="en") }
  FILTER NOT EXISTS { ?p wdt:P570 ?dead } }"""
+
+
+WOMEN_RE = re.compile(r"\bwomen'?s?\b|\bw\.?f\.?c\.?\b|\bnwsl\b|\bwsl\b|\bladies\b|\bwk\s*league\b|\bf[eé]min|\bdamen\b|여자", re.I)
+
+
+def _norm_height_cm(val):
+    if val is None or val == "":
+        return None
+    try:
+        h = float(val)
+    except (ValueError, TypeError):
+        return None
+    if h <= 0:
+        return None
+    if h < 3.0:
+        return round(h * 100)
+    if 100 <= h <= 250:
+        return round(h)
+    return None
+
+
+def _calc_age(birth_iso, today=None):
+    if not birth_iso:
+        return None
+    try:
+        bd = dt.date.fromisoformat(str(birth_iso)[:10])
+        td = today or dt.date.today()
+        return td.year - bd.year - ((td.month, td.day) < (bd.month, bd.day))
+    except ValueError:
+        return None
+
+
+def _commons_thumb(url):
+    if not url:
+        return None
+    u = str(url).replace("http://commons.wikimedia.org/", "https://commons.wikimedia.org/")
+    if "commons.wikimedia.org/wiki/Special:FilePath/" in u and "width=" not in u:
+        u += ("&" if "?" in u else "?") + "width=320"
+    return u
 
 
 def name_key(n):
@@ -37,15 +80,35 @@ def name_key(n):
 
 
 def parse_wikidata(res, today=None):
-    """선수별로 현재 팀(가장 최근 시작, 종료 없음)과 직전 팀을 뽑음."""
-    today = (today or dt.date.today()).isoformat()
+    """선수별로 현재 팀(가장 최근 시작, 종료 없음)과 직전 팀, 상세정보(나이·신장·포지션·사진)를 뽑음."""
+    td = today or dt.date.today()
+    today_s = td.isoformat()
     people = {}
     for b in res.get("results", {}).get("bindings", []):
         g = lambda k: (b.get(k) or {}).get("value")  # noqa: E731
         club = g("clubEn") or g("clubKo")
+        lg = g("leagueEn") or ""
         if not club or re.search(r"national|under-\d|국가대표", club, re.I):
             continue
-        p = people.setdefault(g("p"), {"qid": str(g("p")).rsplit("/", 1)[-1], "ko": g("pKo"), "en": g("pEn"), "stints": {}})
+        if WOMEN_RE.search(club) or WOMEN_RE.search(lg):
+            continue
+        p = people.setdefault(g("p"), {
+            "qid": str(g("p")).rsplit("/", 1)[-1], "ko": g("pKo"), "en": g("pEn"),
+            "birth": (g("birth") or "")[:10] or None,
+            "age": _calc_age(g("birth"), td),
+            "height": _norm_height_cm(g("height")),
+            "pos": g("posEn"),
+            "photo": _commons_thumb(g("img")),
+            "stints": {},
+        })
+        if not p.get("height") and g("height"):
+            p["height"] = _norm_height_cm(g("height"))
+        if not p.get("pos") and g("posEn"):
+            p["pos"] = g("posEn")
+        if not p.get("photo") and g("img"):
+            p["photo"] = _commons_thumb(g("img"))
+        if not p.get("age") and g("birth"):
+            p["age"] = _calc_age(g("birth"), td)
         key = (club, g("start"))
         p["stints"].setdefault(key, {"team": g("clubKo") or club, "teamEn": club, "league": g("leagueEn"),
                                      "country": g("countryEn"), "start": (g("start") or "")[:10],
@@ -55,10 +118,12 @@ def parse_wikidata(res, today=None):
         if p.get("ko"):
             p["ko"] = re.sub(r"\s*\([^)]*\)\s*$", "", p["ko"]).strip()
         st = sorted(p.pop("stints").values(), key=lambda s: s["start"])
-        live = [s for s in st if (not s["end"] or s["end"] > today) and s["start"] <= today]
+        live = [s for s in st if (not s["end"] or s["end"] > today_s) and s["start"] <= today_s]
         if not live:
             continue
         cur = live[-1]
+        if WOMEN_RE.search(cur.get("teamEn") or "") or WOMEN_RE.search(cur.get("league") or ""):
+            continue
         prev = [s for s in st if s["start"] < cur["start"] and s["teamEn"] != cur["teamEn"]]
         p.update({"cur": cur, "prev": prev[-1] if prev else None, "history": st})
         out.append(p)
@@ -66,7 +131,7 @@ def parse_wikidata(res, today=None):
 
 
 def query_players(qids):
-    """지정한 선수들(국적 무관)의 소속 기록."""
+    """지정한 선수들(국적 무관)의 소속 기록·상세정보(나이/신장/포지션/사진)."""
     ids = " ".join(f"wd:{q}" for q in qids if re.fullmatch(r"Q\d+", q))
     if not ids:
         return []
@@ -126,10 +191,12 @@ class Board:
         self.rows.append(row)
         save(DATA / "players" / f"{row['id']}.json", {"info": row, "season": {}, "career": career or [], "matches": []})
 
-    def patch_file(self, row, matches=None):
+    def patch_file(self, row, matches=None, career=None):
         path = DATA / "players" / f"{row['id']}.json"
         d = load(path, {}) or {}
         d["info"] = row
+        if career and not (d.get("career") or []):
+            d["career"] = career
         if matches is not None:
             old = [m for m in d.get("matches", []) if not m.get("upcoming")]
             seen = {str(m.get("date"))[:10] for m in old}
@@ -141,11 +208,34 @@ class Board:
         save(self.path, self.rows)
 
 
+POS_KO = {
+    "goalkeeper": "GK", "defender": "DF", "centre-back": "CB", "center-back": "CB",
+    "left-back": "LB", "right-back": "RB", "full-back": "FB", "wing-back": "WB",
+    "midfielder": "MF", "defensive midfielder": "DM", "central midfielder": "CM",
+    "attacking midfielder": "AM", "winger": "WG", "left winger": "LW", "right winger": "RW",
+    "forward": "FW", "striker": "ST", "centre-forward": "ST", "association football player": None,
+}
+
+
+def _norm_pos(pos):
+    if not pos:
+        return None
+    low = str(pos).strip().lower()
+    return POS_KO.get(low, pos) if low in POS_KO else pos
+
+
+def _club_key(s):
+    s = re.sub(r"\b(fc|cf|afc|sc|ac|as|sv|vfl|tsg|jk|de|la|club|clube|fsv)\b", "", str(s or "").lower())
+    return name_key(s)
+
+
 def apply_wikidata(board, players, can_add):
-    """축구: 현재 소속팀을 덮어쓰고, 새 선수는 이적시장 기간에만 추가 (유럽·미국만)."""
+    """축구: 현재 소속팀·상세정보(나이/신장/포지션/사진)·커리어를 채우고, 새 선수는 이적시장 기간에만 추가 (남성·유럽/미국만)."""
     cutoff = str(dt.date.today().year - 4)
     for p in players:
         cur = p["cur"]
+        if WOMEN_RE.search(cur.get("teamEn") or "") or WOMEN_RE.search(cur.get("league") or ""):
+            continue
         if not p.get("wanted") and (cur["country"] == "South Korea" or cur["start"] < cutoff):
             continue
         en = p.get("en") or p.get("ko")
@@ -154,19 +244,36 @@ def apply_wikidata(board, players, can_add):
             continue
         row = board.find(en, p.get("ko"))
         ko = p.get("ko") or ko_name(en)
+        career = [{"season": s["start"][:4], "team": s["team"], "competition": s.get("league")} for s in reversed(p["history"])]
+        details = {}
+        if p.get("age"):
+            details["age"] = p["age"]
+        if p.get("height"):
+            details["height"] = p["height"]
+        if _norm_pos(p.get("pos")):
+            details["pos"] = _norm_pos(p.get("pos"))
+        if p.get("photo"):
+            details["photo"] = p["photo"]
         info = {"team": cur["team"], "leagueName": cur.get("league") or "리그 정보 없음", "country": country,
                 "group": "us" if country == "USA" else "eu", "source": "위키데이터(확인 필요)",
                 "loan": {"status": "out", "to": cur["team"], "parent": (p.get("prev") or {}).get("team")} if cur["loan"] else None}
         if row:
-            if name_key(row.get("team")) != name_key(cur["teamEn"]):
+            dirty = False
+            for k, v in details.items():
+                if not row.get(k) and v:
+                    row[k] = v
+                    dirty = True
+            if _club_key(row.get("team")) != _club_key(cur["teamEn"]):
                 row.setdefault("statsTeam", row.get("team"))
                 row.update(info, leagueKey=None, teamId=None)
                 row.pop("teamRank", None)
-                board.patch_file(row)
+                dirty = True
+            if dirty or career:
+                board.patch_file(row, career=career)
         elif p.get("wanted") or can_add(country, f"w{p['qid']}"):
-            career = [{"season": s["start"][:4], "team": s["team"], "competition": s.get("league")} for s in reversed(p["history"])]
-            board.add(dict(info, id=f"w{p['qid']}", sport="soccer", leagueKey=None, teamId=None, name=ko or en,
-                           nameEn=en, nameKnown=bool(ko), seen=now()), career)
+            new_row = dict(info, **details, id=f"w{p['qid']}", sport="soccer", leagueKey=None, teamId=None,
+                           name=ko or en, nameEn=en, nameKnown=bool(ko), seen=now())
+            board.add(new_row, career)
 
 
 def fd_get(path, params=None):
@@ -207,11 +314,11 @@ def fetch_footballdata(max_age_hours=5.5):
                      "points": r.get("points"), "gd": r.get("goalDifference")}
                     for s in table if s.get("type") == "TOTAL" for r in s.get("table", [])]
             if rows:
-                save(DATA / "standings" / f"fd-{code}.json", {"league": {"key": f"fd-{code}", "name": lname}, "updated": now(), "rows": rows})
+                save(DATA / "standings" / f"fd-{code}.json", {"league": {"key": f"fd-{code}", "name": lname, "country": country}, "updated": now(), "rows": rows})
             for t, p in mine:
                 today = dt.date.today()
-                res = fd_get(f"teams/{t['id']}/matches", {"dateFrom": (today - dt.timedelta(days=60)).isoformat(),
-                                                           "dateTo": (today + dt.timedelta(days=45)).isoformat()})
+                res = fd_get(f"teams/{t['id']}/matches", {"dateFrom": (today - dt.timedelta(days=90)).isoformat(),
+                                                           "dateTo": (today + dt.timedelta(days=60)).isoformat()})
                 found.append({"id": p["id"], "en": p.get("name"), "pos": p.get("position"), "team": t.get("name"),
                               "teamId": f"fd{t['id']}", "code": code, "league": lname, "country": country,
                               "matches": fd_matches(res)})
@@ -255,6 +362,8 @@ def nba_upcoming(schedule, team_id, now_iso=None, limit=None, competition="NBA")
 
 def soccer(cfg):
     board = Board("soccer")
+    # 여자 선수 제외 (기존 저장 목록에서도 제거)
+    board.rows = [r for r in board.rows if not (WOMEN_RE.search(r.get("team") or "") or WOMEN_RE.search(r.get("leagueName") or ""))]
     # 처음 한 번은 기간과 상관없이 채우고, 한 번 추가된 선수는 다시 사라지지 않게 기억함
     memo = load(CACHE / "extra_players.json", {}) or {}
     seen = set(memo.get("ids", []))
@@ -268,8 +377,10 @@ def soccer(cfg):
             apply_wikidata(board, [dict(p, wanted=True) for p in query_players(wanted)], can_add)
         except Exception as e:  # noqa: BLE001
             log("추가 선수 조회 실패", e)
+    # 혹시 남아 있는 여자 선수 최종 제외
+    board.rows = [r for r in board.rows if not (WOMEN_RE.search(r.get("team") or "") or WOMEN_RE.search(r.get("leagueName") or ""))]
     board.save()
-    ids = seen | {r["id"] for r in board.rows if r["id"][0] in "wf"}
+    ids = {r["id"] for r in board.rows if r["id"][0] in "wf"}
     save(CACHE / "extra_players.json", {"ids": sorted(ids), "done": bool(memo.get("done") or wiki)})
 
 

@@ -18,7 +18,9 @@
     var h = _head(title, sub, opts);
     if (S.pl && opts && opts.tabs) {
       var on = favs().indexOf(S.pl) >= 0;
-      h = h.replace('‹ 뒤로</button>', '‹ 뒤로</button><button class="bk" style="float:right" onclick="toggleFav(&quot;' + esc(S.pl) + '&quot;)">' + (on ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기') + '</button>');
+      var btn = '<button class="bk" onclick="toggleFav(&quot;' + esc(S.pl) + '&quot;)">' + (on ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기') + '</button>';
+      if (h.indexOf('<span id="hd-r"></span>') >= 0) h = h.replace('<span id="hd-r"></span>', btn);
+      else h = h.replace('‹ 뒤로</button>', '‹ 뒤로</button>' + btn);
     }
     return h;
   };

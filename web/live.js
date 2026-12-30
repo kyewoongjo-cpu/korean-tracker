@@ -24,6 +24,23 @@
     if (!links.length) h += '<p class="note">확인된 중계처가 아직 없어요.</p>';
     return h + '</div>';
   }
+  window.liveScreenHtml = screen;
+  window.liveItemsForPlayer = function (p, d) {
+    var now = Date.now(), out = [];
+    ((d && d.matches) || []).forEach(function (m) {
+      var t = Date.parse(m.date);
+      if (!m.upcoming || !/T\d/.test(String(m.date)) || isNaN(t)) return;
+      if (t + (HOURS[p.sport] || 3) * 3600000 < now || t > now + 86400000) return;
+      out.push({ p: p, m: m, t: t, live: t <= now });
+    });
+    return out.sort(function (a, b) { return a.t - b.t; });
+  };
+  window.ensureLiveVideos = function () {
+    fetch('./data/live.json?t=' + Date.now()).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+      videos = j.videos || {};
+      if (S.view === 'live' || S.tab === 5) draw();
+    }).catch(function () { videos = {}; });
+  };
 
   function load() {
     if (loading) return;
