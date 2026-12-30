@@ -213,4 +213,9 @@ def run(cfg):
     if any_ok:
         save(DATA / "_summary_basketball.json", summaries)
     else:
-        raise RuntimeError("stats.nba.com 응답 없음 (클라우드 IP 차단 또는 일시 장애)")
+        # 클라우드 IP 차단 등으로 stats.nba.com 실패 시 ESPN G리그 공개 API 백업 시도
+        from . import espn_bb  # noqa: PLC0415
+        log("stats.nba.com 응답 없음 → ESPN G리그 백업 시도")
+        changed, _ = espn_bb.sync_gl(days=7, update_standings=True)
+        if not changed:
+            raise RuntimeError("stats.nba.com·ESPN 모두 응답 없음 (클라우드 IP 차단 또는 일시 장애)")

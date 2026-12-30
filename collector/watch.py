@@ -5,7 +5,7 @@
 import datetime as dt
 import traceback
 
-from . import baseball, basketball, media, run_all, supplements, transfers
+from . import baseball, basketball, espn_bb, media, run_all, supplements, transfers
 from .common import CACHE, DATA, ROOT, load, log, now, save
 
 
@@ -59,6 +59,7 @@ def main():
     players = idx.get("players", [])
     state = load(CACHE / "watch.json", {}) or {}
     done_mlb, done_nba = state.get("mlb", []), state.get("nba", [])
+    done_espn_gl = state.get("espn_gl", [])
     changed = False
     seen = state.get("due", [])
     due = due_games(players, set(seen))
@@ -101,6 +102,12 @@ def main():
                 changed = True
     except Exception:  # noqa: BLE001
         traceback.print_exc()
+    try:  # G리그: stats.nba.com 이 막히는 GitHub Actions 에서도 작동하는 ESPN 백업
+        gl_changed, done_espn_gl = espn_bb.sync_gl(days=2, done_ids=done_espn_gl, update_standings=False)
+        if gl_changed:
+            changed = True
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
     if changed:
         try:
             media.run(cfg)
@@ -108,7 +115,7 @@ def main():
             traceback.print_exc()
         transfers.run()
         run_all.build_index(cfg, idx.get("status", {}))
-        save(CACHE / "watch.json", {"mlb": done_mlb, "nba": done_nba, "due": seen, "at": now()})
+        save(CACHE / "watch.json", {"mlb": done_mlb, "nba": done_nba, "espn_gl": done_espn_gl, "due": seen, "at": now()})
     else:
         log("새로 끝난 경기 없음")
 

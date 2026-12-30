@@ -66,6 +66,7 @@
 - [x] **야구**: MLB 6개 지구(아메리칸/내셔널 동부·중부·서부) 순위표(`지구별`/`리그별` 전환), `moves` 한국어 정리(`fmtMove`), 커리어 `안타`/`wRC+` 및 시즌 `wRC+`(무료 API 미제공으로 `-` 표기), 투구 존 카테고리 필터(볼/스트라이크/헛스윙/파울/인플레이), 타구 분포 파란색(`병살/삼중살`) 필터·범례 추가
 - [x] **축구**: 위키데이터로 상세(나이 23명/신장 23명/포지션/사진 20명/커리어) 보강 및 `config/watchlist.json`으로 `이재성`(1. FSV 마인츠 05) 추가, `_club_key` 비교 개선으로 `fd-*` 13명 리그 연결 보존, 종료된 경기 클릭 가능(무료 데이터 스코어 전용 안내)
 - [x] 검증 통과: `test_offline.py`, `test_patch.py`, `test_patch2.py`, `node --check web/*.js`, `smoke_front.js web/data` (1,142화면 오류 0개)
+- [x] **ESPN G리그 백업 추가** (`collector/espn_bb.py`, `basketball.py`, `watch.py`): `stats.nba.com`이 GitHub 클라우드 IP에서 차단될 때 키 없이 `nba-development` 공개 API로 G리그 종료 경기·박스스코어·스코어(`150-117`)·순위표(31팀) 자동 보완. 로컬 검증(중복 0건, `charts`·`teamId` 보존, 테스트 4종 통과) 완료. GitHub Actions 실호출 확인 대기.
 
 ## 참고
 - Python 경로: `%LOCALAPPDATA%\Programs\Python\Python312\python.exe` (현재 세션 기준 PATH 미반영 가능)
