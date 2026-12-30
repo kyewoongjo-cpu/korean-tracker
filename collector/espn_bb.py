@@ -203,6 +203,49 @@ def merge_matches(existing, new_matches):
     return all_m
 
 
+def backfill_scores(matches, team_name, league="nba-development"):
+    """score 가 없는 종료 경기들에 ESPN 스코어보드에서 실제 점수·홈/어웨이·시각을 채움."""
+    team_key = _norm_name(team_name)
+    updated = 0
+    for m in matches or []:
+        if m.get("upcoming") or (m.get("score") and m["score"][0] is not None and m["score"][1] is not None):
+            continue
+        ymd = str(m.get("date") or "")[:10].replace("-", "")
+        if len(ymd) != 8:
+            continue
+        try:
+            sb = scoreboard(league, ymd)
+        except Exception as e:  # noqa: BLE001
+            log("ESPN 점수 보충 실패", ymd, e)
+            continue
+        for ev in sb.get("events") or []:
+            if ((ev.get("status") or {}).get("type") or {}).get("name") != "STATUS_FINAL":
+                continue
+            comps = ((ev.get("competitions") or [{}])[0]).get("competitors") or []
+            if len(comps) < 2:
+                continue
+            home = next((c for c in comps if c.get("homeAway") == "home"), comps[0])
+            away = next((c for c in comps if c.get("homeAway") == "away"), comps[1])
+            hn = (home.get("team") or {}).get("displayName") or ""
+            an = (away.get("team") or {}).get("displayName") or ""
+            if team_key not in (_norm_name(hn), _norm_name(an)):
+                continue
+            h_sc, a_sc = _num(home.get("score")), _num(away.get("score"))
+            if h_sc is None or a_sc is None:
+                continue
+            m["home"], m["away"] = hn, an
+            m.pop("matchup", None)
+            m["score"] = [h_sc, a_sc]
+            me = home if _norm_name(hn) == team_key else away
+            m["win"] = bool(me.get("winner"))
+            if ev.get("date"):
+                m["date"] = ev["date"]
+            updated += 1
+            time.sleep(0.15)
+            break
+    return updated
+
+
 def sync_gl(days=2, done_ids=(), update_standings=True):
     """저장된 G리그 한국 선수들의 최신 종료 경기를 ESPN 으로 보완."""
     players = load(DATA / "_summary_basketball.json", []) or []

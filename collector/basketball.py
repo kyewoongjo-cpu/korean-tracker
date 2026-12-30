@@ -188,6 +188,18 @@ def run(cfg):
             old = load(DATA / "players" / f"{sid}.json", {}) or {}
             # 이미 받아둔 예정 경기(supplements)는 지우지 않고 유지
             prev_up = [m for m in (old.get("matches") or []) if m.get("upcoming")]
+            # G리그 종료 경기에 기존에 받아둔 점수·홈/어웨이 보존 및 없는 경우 ESPN 으로 채움
+            if gkey == "gl":
+                from . import espn_bb  # noqa: PLC0415
+                prev_by_day = {str(m.get("date") or "")[:10]: m for m in (old.get("matches") or []) if not m.get("upcoming") and m.get("score")}
+                for m in matches:
+                    pm = prev_by_day.get(str(m.get("date") or "")[:10])
+                    if pm:
+                        m["score"], m["home"], m["away"] = pm["score"], pm.get("home"), pm.get("away")
+                        if pm.get("home") and pm.get("away"):
+                            m.pop("matchup", None)
+                        m["date"] = pm.get("date") or m["date"]
+                espn_bb.backfill_scores(matches, tname)
             all_matches = sorted(prev_up + matches, key=lambda x: str(x.get("date") or ""), reverse=True)
             save(DATA / "players" / f"{sid}.json", {"info": summary, "season": stat, "seasonByType": season_by_type,
                                                     "career": career or old.get("career", []),
