@@ -118,6 +118,38 @@ def _fetch_career_all(pid, grp, pitcher, season):
     return career, season_levels
 
 
+def fill_game_scores(matches):
+    """gamePk 로 MLB Stats API /schedule 을 묶음 조회해 종료 경기 score [홈, 원정] 을 채움."""
+    pks = sorted({m["gamePk"] for m in matches or [] if not m.get("upcoming") and m.get("gamePk") and not m.get("score")})
+    if not pks:
+        return 0
+    scores = {}
+    for k in range(0, len(pks), 100):
+        chunk = pks[k:k + 100]
+        try:
+            res = j("schedule", {"gamePks": ",".join(str(x) for x in chunk)})
+        except Exception as e:  # noqa: BLE001
+            log("야구 점수 일괄 조회 실패", e)
+            continue
+        for day in res.get("dates", []):
+            for g in day.get("games", []):
+                ts = g.get("teams") or {}
+                hs = (ts.get("home") or {}).get("score")
+                as_ = (ts.get("away") or {}).get("score")
+                if hs is not None and as_ is not None:
+                    scores[g["gamePk"]] = (hs, as_, (ts.get("home") or {}).get("team", {}).get("name"),
+                                           (ts.get("away") or {}).get("team", {}).get("name"))
+    filled = 0
+    for m in matches or []:
+        sc = scores.get(m.get("gamePk"))
+        if sc and not m.get("score"):
+            m["score"] = [sc[0], sc[1]]
+            if sc[2] and sc[3]:
+                m["home"], m["away"] = sc[2], sc[3]
+            filled += 1
+    return filled
+
+
 def run(cfg, only=None):
     """only: 선수 번호(int) 집합을 주면 전체 로스터 스캔 없이 그 선수들만 갱신(경기 직후용)."""
     season = cfg["season"]["baseball"]
@@ -187,6 +219,7 @@ def run(cfg, only=None):
                 if charts:
                     row["charts"] = charts
             matches.append(row)
+        fill_game_scores(matches)
         try:
             if ct.get("id"):
                 matches = extra.upcoming(j, ct["id"], sid, SPORTS.get(sid)) + matches

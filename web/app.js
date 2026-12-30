@@ -496,6 +496,36 @@ function viewStandings() {
   return h + '</div>';
 }
 
+function clubNorm(s) {
+  return String(s || '').toLowerCase()
+    .replace(/\b(fc|cf|afc|sc|ac|as|sv|vfl|tsg|jk|de|la|club|clube|fsv)\b/g, '')
+    .replace(/[^a-z0-9가-힣]/g, '');
+}
+function wlBadge(m, info) {
+  if (m.win === true || m.result === 'W') return '<span class="tag w">승</span>';
+  if (m.win === false || m.result === 'L') return '<span class="tag l">패</span>';
+  if (m.result === 'D') return '<span class="tag d">무</span>';
+  var sc = m.score;
+  if (!sc || sc[0] == null || sc[1] == null) return '';
+  var h = Number(sc[0]), a = Number(sc[1]);
+  if (isNaN(h) || isNaN(a)) return '';
+  if (h === a) return '<span class="tag d">무</span>';
+  var cands = [info && info.team, info && info.statsTeam].map(clubNorm).filter(Boolean);
+  var hn = clubNorm(m.home), an = clubNorm(m.away);
+  var isHome = cands.some(function (c) { return hn && (hn === c || hn.indexOf(c) >= 0 || c.indexOf(hn) >= 0); });
+  var isAway = cands.some(function (c) { return an && (an === c || an.indexOf(c) >= 0 || c.indexOf(an) >= 0); });
+  if (isHome && !isAway) return h > a ? '<span class="tag w">승</span>' : '<span class="tag l">패</span>';
+  if (isAway && !isHome) return a > h ? '<span class="tag w">승</span>' : '<span class="tag l">패</span>';
+  return '';
+}
+function scoreWlHtml(m, info, big) {
+  var scHtml = (m.score && m.score[0] !== null && m.score[0] !== undefined)
+    ? '<b' + (big ? ' style="font-size:20px"' : '') + '>' + esc(m.score[0]) + '<br>' + esc(m.score[1]) + '</b>' : '';
+  var wlHtml = wlBadge(m, info);
+  if (scHtml && wlHtml) return '<span style="display:flex;align-items:center;gap:6px">' + scHtml + wlHtml + '</span>';
+  return scHtml || wlHtml;
+}
+
 /* ===== 공통 도구 ===== */
 var FIN = ['FT', 'AET', 'PEN', 'Final'];
 function isDone(m) {
@@ -819,10 +849,7 @@ function tabMatches(d, info, sp) {
       var dateTxt = S.ms === 'up' ? fmtKST(m.date) : fmtDate(m.date);
       var right = '', rt = '';
       if (S.ms === 'done') {
-        var scHtml = (m.score && m.score[0] !== null && m.score[0] !== undefined) ? '<b>' + esc(m.score[0]) + '<br>' + esc(m.score[1]) + '</b>' : '';
-        var wlHtml = m.win === true ? '<span class="tag w">승</span>' : (m.win === false ? '<span class="tag l">패</span>' : '');
-        if (scHtml && wlHtml) right = '<span style="display:flex;align-items:center;gap:6px">' + scHtml + wlHtml + '</span>';
-        else right = scHtml || wlHtml;
+        right = scoreWlHtml(m, info, false);
         if (sp === 'soccer' && m.stats) rt = badge(m.stats.rating);
       }
       var click = S.ms === 'done';
@@ -1084,9 +1111,7 @@ function viewMatch() {
   var st = m.stats || {}, sub = esc([fmtDate(m.date), m.competition].filter(Boolean).join(' · '));
   var h = head(info.name || info.nameEn, sub, { photo: info.photo || '', name: info.name, nameEn: info.nameEn }) + '<div class="pad">';
   var titleTxt = m.matchup ? esc(m.matchup) : (esc(m.home || '-') + '<br>' + esc(m.away || '-'));
-  var mSc = (m.score && m.score[0] !== null && m.score[0] !== undefined) ? '<b style="font-size:20px">' + val(m.score[0]) + '<br>' + val(m.score[1]) + '</b>' : '';
-  var mWl = m.win === true ? '<span class="tag w">승</span>' : (m.win === false ? '<span class="tag l">패</span>' : '');
-  var right = (mSc && mWl) ? '<span style="display:flex;align-items:center;gap:6px">' + mSc + mWl + '</span>' : (mSc || mWl);
+  var right = scoreWlHtml(m, info, true);
   h += '<div class="card"><span>' + titleTxt + '</span><span style="display:flex;align-items:center;gap:8px">' + right + (sp === 'soccer' ? badge(st.rating) : '') + '</span></div>';
   var tabs = chartTabs(sp, info), keys = tabs.map(function(x) { return x[0]; });
   var mt = keys.indexOf(S.mt) >= 0 ? S.mt : 'stat';
