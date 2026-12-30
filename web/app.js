@@ -819,9 +819,10 @@ function tabMatches(d, info, sp) {
       var dateTxt = S.ms === 'up' ? fmtKST(m.date) : fmtDate(m.date);
       var right = '', rt = '';
       if (S.ms === 'done') {
-        if (m.score && m.score[0] !== null && m.score[0] !== undefined) right = '<b>' + esc(m.score[0]) + '<br>' + esc(m.score[1]) + '</b>';
-        else if (m.win === true) right = '<span class="tag w">승</span>';
-        else if (m.win === false) right = '<span class="tag l">패</span>';
+        var scHtml = (m.score && m.score[0] !== null && m.score[0] !== undefined) ? '<b>' + esc(m.score[0]) + '<br>' + esc(m.score[1]) + '</b>' : '';
+        var wlHtml = m.win === true ? '<span class="tag w">승</span>' : (m.win === false ? '<span class="tag l">패</span>' : '');
+        if (scHtml && wlHtml) right = '<span style="display:flex;align-items:center;gap:6px">' + scHtml + wlHtml + '</span>';
+        else right = scHtml || wlHtml;
         if (sp === 'soccer' && m.stats) rt = badge(m.stats.rating);
       }
       var click = S.ms === 'done';
@@ -1083,7 +1084,9 @@ function viewMatch() {
   var st = m.stats || {}, sub = esc([fmtDate(m.date), m.competition].filter(Boolean).join(' · '));
   var h = head(info.name || info.nameEn, sub, { photo: info.photo || '', name: info.name, nameEn: info.nameEn }) + '<div class="pad">';
   var titleTxt = m.matchup ? esc(m.matchup) : (esc(m.home || '-') + '<br>' + esc(m.away || '-'));
-  var right = m.score ? '<b style="font-size:20px">' + val(m.score[0]) + '<br>' + val(m.score[1]) + '</b>' : (m.win === true ? '<span class="tag w">승</span>' : (m.win === false ? '<span class="tag l">패</span>' : ''));
+  var mSc = (m.score && m.score[0] !== null && m.score[0] !== undefined) ? '<b style="font-size:20px">' + val(m.score[0]) + '<br>' + val(m.score[1]) + '</b>' : '';
+  var mWl = m.win === true ? '<span class="tag w">승</span>' : (m.win === false ? '<span class="tag l">패</span>' : '');
+  var right = (mSc && mWl) ? '<span style="display:flex;align-items:center;gap:6px">' + mSc + mWl + '</span>' : (mSc || mWl);
   h += '<div class="card"><span>' + titleTxt + '</span><span style="display:flex;align-items:center;gap:8px">' + right + (sp === 'soccer' ? badge(st.rating) : '') + '</span></div>';
   var tabs = chartTabs(sp, info), keys = tabs.map(function(x) { return x[0]; });
   var mt = keys.indexOf(S.mt) >= 0 ? S.mt : 'stat';
