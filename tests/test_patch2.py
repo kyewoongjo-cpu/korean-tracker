@@ -34,7 +34,16 @@ assert t.detect([dict(a, team="Comets", parent="Dodgers")], state, "2026-12-02")
 moved = t.detect([dict(a, team="Padres")], state, "2026-12-03")
 assert moved and moved[0]["to"]["team"] == "Padres"
 assert len(t.merge([moved, moved], "2026-01-01")) == 1
-print("✓ 이적 감지 (마이너 왕복은 제외, 중복 제거)")
+assert s.name_key("황희찬") == "황희찬" and s.name_key("황희찬") != s.name_key("홍석주")
+k1 = {"date": "2026-09-01", "sport": "soccer", "name": "황희찬", "id": "k1631253"}
+k2 = {"date": "2026-09-02", "sport": "soccer", "name": "홍석주"}
+k3 = {"date": "2026-09-03", "sport": "baseball", "name": "고우석", "id": "k1631253"}
+assert len(t.merge([[k1, k2]], "2026-01-01")) == 2
+sample_players = [{"id": "s1", "sport": "soccer", "name": "황희찬", "nameEn": "Hwang Hee-chan"},
+                  {"id": "k1631253", "sport": "basketball", "name": "이현중", "nameEn": "Hyunjung Lee"}]
+resolved = t.resolve_ids([dict(k1), dict(k2), dict(k3)], sample_players)
+assert resolved[0]["id"] == "s1" and resolved[1]["id"] is None and resolved[2]["id"] is None
+print("✓ 이적 감지 (마이너 왕복은 제외, 중복 제거, 한글 이름 ID 매칭 검증)")
 
 files = {"s1": {"matches": [{"date": "2026-12-24T10:00:00Z", "upcoming": True}]}}
 at = dt.datetime(2026, 12, 24, 13, 0, tzinfo=dt.timezone.utc)

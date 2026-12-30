@@ -1,6 +1,6 @@
 # 진행 상황 (PROGRESS.md)
 
-마지막 업데이트: 2026-12-27
+마지막 업데이트: 2026-12-30
 
 - [x] **T1** 환경 점검: Python 3.12.9 설치 완료(`winget` 구버전이라 python.org 공식 설치 파일 사용), `requests`·`nba_api` 설치, `tests/test_offline.py` 통과
 - [x] **T2** 키 확인 (값 출력 없이 상태만 확인): `API_FOOTBALL_KEY` 채워짐, `YOUTUBE_API_KEY` 채워짐, 네이버/DeepL 비어있음(Google 뉴스 한국어판 + 현지 원문 제목 사용)
@@ -40,6 +40,14 @@
 - [x] 화면 이동·상태·캐시 버전 갱신 (`web/app.js`, `web/index.html` → `app.js?v=20261227d`, `favorites.js?v=7`, `live.js?v=8`)
 - [x] 검증 통과: 문법 검사(`node --check`), `smoke_front.js web/data`(1,154화면 문제 0개), 라이브·즐겨찾기 시나리오 22개 + 원하는 선수 추가 이동 6개 항목 모두 통과
 - [x] GitHub 배포 완료: 원격 자동 데이터 갱신 5건 병합 후 푸시 (`e20d2c8`, `7daaff5`)
+
+## 이적시장 한글 이름 버그 수정 및 최신 데이터 반영 (2026-12-30)
+- [x] GitHub 최신 자동 갱신 커밋 16건 반영 (`3a49317` → `6058565`, 2026-12-30 21:43 KST 데이터)
+- [x] 이적시장 한글 이름 처리 버그 수정 (`collector/supplements.py`, `collector/transfers.py`):
+  - 원인: `name_key()`가 한글을 모두 지워 모든 한국 선수 이름이 빈 문자열(`""`)로 취급됨 → ① 모든 이적 선수가 이현중(`k1631253`) ID로 잘못 연결됨 ② 같은 달 이적한 선수가 중복으로 삭제됨(2026-07 이강인 누락)
+  - 수정: `name_key()`에 한글(`가-힣`) 유지, `transfers.merge()`에서 영문/한글 기준 중복 판별, `transfers.resolve_ids()`로 종목·이름 검증 후 ID 연결(명단 밖 선수는 `None`)
+- [x] `web/data/transfers.json`·`web/data/index.json` 재생성: 총 **4건** 복구 및 ID 교정 (고우석 `None`, 황희찬 `wQ18551518`, 홍석주 `wQ110268350`, **이강인 `wQ16174734` 복구**)
+- [x] 회귀 테스트 추가(`tests/test_patch2.py`) 및 전체 테스트 통과 (`test_offline.py`, `test_patch.py`, `test_patch2.py`, `smoke_front.js` 1,154화면 오류 0개)
 
 ## 참고
 - Python 경로: `%LOCALAPPDATA%\Programs\Python\Python312\python.exe` (현재 세션 기준 PATH 미반영 가능)

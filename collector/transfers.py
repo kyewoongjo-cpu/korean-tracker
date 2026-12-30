@@ -49,12 +49,33 @@ def merge(groups, since):
         for e in events:
             if not e.get("date") or e["date"] < since:
                 continue
-            key = (e.get("sport"), name_key(e.get("name")), e["date"][:7])
+            nk = name_key(e.get("nameEn") or e.get("name")) or name_key(e.get("name"))
+            key = (e.get("sport"), nk, e["date"][:7])
             if key in seen:
                 continue
             seen.add(key)
             out.append(e)
     return sorted(out, key=lambda e: e["date"], reverse=True)[:150]
+
+
+def resolve_ids(events, players):
+    """이적 이벤트의 id 를 종목·이름(한글/영문) 기준으로 검증·연결."""
+    by_id = {p["id"]: p for p in players if p.get("id")}
+    ids = {}
+    for p in players:
+        sp = p.get("sport")
+        for raw in (p.get("name"), p.get("nameEn")):
+            k = name_key(raw)
+            if k:
+                ids.setdefault((sp, k), p["id"])
+    for e in events:
+        sp = e.get("sport")
+        cur = by_id.get(e.get("id"))
+        ek = {k for k in (name_key(e.get("name")), name_key(e.get("nameEn"))) if k}
+        pk = {k for k in (name_key(cur.get("name")), name_key(cur.get("nameEn"))) if k} if cur else set()
+        if not (cur and cur.get("sport") == sp and (ek & pk)):
+            e["id"] = next((ids[(sp, k)] for k in (name_key(e.get("name")), name_key(e.get("nameEn"))) if k and (sp, k) in ids), None)
+    return events
 
 
 def run(today=None):
@@ -67,9 +88,6 @@ def run(today=None):
     manual = (load(ROOT / "config" / "transfers_manual.json", {}) or {}).get("events", [])
     wiki = [e for s in SPORTS for e in from_wikidata(s, (load(CACHE / f"wikidata_{s}.json", {}) or {}).get("players", []), since)]
     old = (load(DATA / "transfers.json", {}) or {}).get("events", [])
-    events = merge([manual, wiki, detected, old], since)
-    ids = {name_key(p.get("name")): p["id"] for p in players}
-    for e in events:
-        e["id"] = e.get("id") or ids.get(name_key(e.get("name")))
+    events = resolve_ids(merge([manual, wiki, detected, old], since), players)
     save(DATA / "transfers.json", {"updated": now(), "events": events})
     return events

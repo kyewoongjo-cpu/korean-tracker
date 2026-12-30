@@ -30,8 +30,9 @@ SPARQL = """SELECT ?p ?pKo ?pEn ?club ?clubKo ?clubEn ?leagueEn ?countryEn ?star
 
 
 def name_key(n):
-    """'Lee Kang-in' 과 'Kang-in Lee' 를 같은 이름으로."""
-    parts = [norm(x) for x in re.split(r"\s+", str(n or "")) if norm(x)]
+    """'Lee Kang-in' 과 'Kang-in Lee' 를 같은 이름으로. 한글 이름도 유지."""
+    keep = lambda s: re.sub(r"[^a-z0-9가-힣]", "", str(s or "").lower())  # noqa: E731
+    parts = [keep(x) for x in re.split(r"\s+", str(n or "")) if keep(x)]
     return "".join(sorted(parts))
 
 
