@@ -222,7 +222,11 @@ function draw() {
   else if (S.view === 'transfers') h = viewTransfers();
   else if (S.sp) {
     h = viewSport();
-    if (!S.grp && !S.country) h = h.replace('<div class="pad">', '<div class="pad">' + transferEntryCard(S.sp) + standingsList(S.sp));
+    if (!S.grp && !S.country) {
+      h = h.replace('<div class="pad">', '<div class="pad">' + transferEntryCard(S.sp));
+      var lastDiv = h.lastIndexOf('</div>');
+      if (lastDiv >= 0) h = h.slice(0, lastDiv) + standingsList(S.sp) + h.slice(lastDiv);
+    }
   }
   else if (S.view === 'live' && typeof viewLive === 'function') h = viewLive();
   else if (S.view === 'fav' && typeof viewFav === 'function') h = viewFav();
